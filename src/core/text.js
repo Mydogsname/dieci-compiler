@@ -208,6 +208,26 @@ export function themeFileName(theme) {
     return cleaned || '指定主题'
 }
 
+// ─── 注释表：取词 ───
+
+/** 注释表里的条目行：顶格的「词：」；缩进行是续行 */
+const ENTRY_LINE = /^([^：:\s][^：:]{0,19})[:：]\s*\S/u
+
+/**
+ * 注释表里的词：顶格「词：原句」，缩进续行不算。
+ * @param {string} noteText 注释表全文
+ * @returns {string[]} 词，按出现顺序
+ */
+export function noteTerms(noteText) {
+    const terms = []
+    for (const line of String(noteText ?? '').split('\n')) {
+        if (!line.trim() || /^\s/u.test(line)) continue
+        const m = ENTRY_LINE.exec(line)
+        if (m) terms.push(m[1].trim())
+    }
+    return terms
+}
+
 // ─── 主题核对：compose 出成品前校验主题有没有跑出注释表 ───
 
 /** 切主题时不计入成分的字符：标点与空白 */

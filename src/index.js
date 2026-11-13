@@ -3,6 +3,7 @@ import { makeCheckNotesTool } from './tools/check_notes.js'
 import { makeDieciTool } from './tools/dieci.js'
 import { makeComposeTool } from './tools/compose.js'
 import { makeSupplementTool } from './tools/supplement.js'
+import { makeLayoutTool } from './sketch/layout.js'
 import { registerDieciCommand } from './commands/dieci.js'
 import { registerSupplementCommand } from './commands/supplement.js'
 import { registerComposeCommand } from './commands/compose.js'
@@ -31,6 +32,9 @@ export function apply(ctx) {
 
   // 补充（有题提取）：剩余文本 + 题目 → 主题注释表
   ctx.tools.register(makeSupplementTool({ ctx }))
+
+  // 画面注释：注释表 → 注释文件（语义的空间投影，中间物）
+  ctx.tools.register(makeLayoutTool({ ctx }))
 
   // 系统提示段落：让每个会话默认明白叠词工作流的思路
   // 写法 A（优雅降级）：宿主没有 systemPrompt 服务时，其余工具照常工作

@@ -5,6 +5,9 @@
   "type": "module",
   "main": "src/index.js",
   "license": "MIT",
+  "scripts": {
+    "test": "node test/sketch/lexicon.mjs"
+  },
   "keywords": [
     "dsh-plugin",
     "dsh",
