@@ -18,24 +18,7 @@
 import path from 'node:path'
 import { makeToolRunner } from '../core/dispatch.js'
 import { OUT_DIR, workspaceRoot } from '../core/paths.js'
-import { workspaceName } from '../core/text.js'
-
-/** 成品名里主题的截断上限：太长系统不好处理，留余量 */
-const THEME_NAME_MAX = 40
-
-/**
- * 用主题本身当文件名：剥掉文件名非法字符，压空白，过长截断。
- * @param {string} theme 用户给的主题
- * @returns {string} 干净的文件名片段；主题全被剥光时回落「指定主题」
- */
-function themeFileName(theme) {
-    const cleaned = String(theme ?? '')
-        .replace(/[\\/:*?"<>|\u0000-\u001f]/gu, '_')
-        .replace(/\s+/gu, ' ')
-        .trim()
-        .slice(0, THEME_NAME_MAX)
-    return cleaned || '指定主题'
-}
+import { themeFileName, workspaceName } from '../core/text.js'
 
 /**
  * 派发一次工具调用：与模型直接调用同一套策略、守卫与日志（见 core/dispatch.js）

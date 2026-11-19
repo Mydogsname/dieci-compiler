@@ -2,9 +2,10 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { callModel } from '../core/llm.js'
-import { OUT_DIR, PLAIN_SUFFIX, workspaceRoot } from '../core/paths.js'
+import { residualPathFor, scanNotes } from '../core/material.js'
+import { OUT_DIR, workspaceRoot } from '../core/paths.js'
 import { ok, fail, TEXT_OUTPUT } from '../core/result.js'
-import { workspaceName, uncoveredSpans, unsourcedConstraints, themeFileName } from '../core/text.js'
+import { noteTerms, workspaceName, uncoveredSpans, unsourcedConstraints, themeFileName } from '../core/text.js'
 
 /**
  * compose —— 注释表（一份或多份）+ 剩余文本 → 成品。
@@ -31,9 +32,6 @@ const THEME_PREFIX = /^主题[:：]\s*/u
 
 /** 指定主题的长度上限（成品首行要能一行放下） */
 const THEME_MAX = 200
-
-/** 注释里的条目行：顶格的「词：」；缩进行是续行 */
-const ENTRY_LINE = /^([^：:\s][^：:]{0,19})[:：]\s*\S/u
 
 /**
  * 成稿器的系统提示。
@@ -103,17 +101,6 @@ function sameTheme(a, b) {
         .replace(/\s+/gu, '')
         .replace(/[。.！!？?，,、；;：:]+$/u, '')
     return norm(a) === norm(b)
-}
-
-/** 注释里的词（顶格条目的词），用来校验主题没跑出注释之外。 */
-function noteTerms(noteText) {
-    const terms = []
-    for (const line of String(noteText ?? '').split('\n')) {
-        if (!line.trim() || /^\s/u.test(line)) continue
-        const m = ENTRY_LINE.exec(line)
-        if (m) terms.push(m[1].trim())
-    }
-    return terms
 }
 
 /**
@@ -186,24 +173,6 @@ function parseProduct(raw) {
  */
 export function themeOf(productText) {
     return splitTheme(productText).theme
-}
-
-/**
- * 扫 <工作区>\叠词\ 下的注释表，按叠层顺序返回：
- *   先 <工作区名>-注释.txt（dieci 的无题划分：管内容），
- *   再其余 <题目>-注释.txt（supplement 的有题划分：补规格与约束），按文件名排序。
- * 同后缀、靠文件名里的题目区分来源；dieci 那份用工作区名，所以置顶。
- * @returns {Promise<string[]>} 绝对路径
- */
-async function scanNotes(root) {
-    const dir = path.join(root, OUT_DIR)
-    const names = (await fs.readdir(dir).catch(() => []))
-        .filter(n => n.endsWith(PLAIN_SUFFIX))
-
-    const primary = `${workspaceName(root)}${PLAIN_SUFFIX}`
-    const head = names.filter(n => n === primary)
-    const rest = names.filter(n => n !== primary).sort()
-    return [...head, ...rest].map(n => path.join(dir, n))
 }
 
 // ─── 工具工厂 ───
@@ -324,7 +293,7 @@ export function makeComposeTool({ ctx } = {}) {
                 if (residualPath && !path.isAbsolute(residualPath)) {
                     return fail(`成稿失败：residual 必须是绝对路径（${residualPath}）`)
                 }
-                if (!residualPath) residualPath = path.join(root, `${workspaceName(root)}-剩余.txt`)
+                if (!residualPath) residualPath = residualPathFor(root)
 
                 const residualRaw = await fs.readFile(residualPath, 'utf-8').catch(() => null)
                 const residualText = residualRaw === null ? '' : residualRaw.trim()

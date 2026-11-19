@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { callModel } from '../core/llm.js'
+import { parseModelJson } from '../core/json.js'
 import { OUT_DIR, PLAIN_SUFFIX, REMAIN_SUFFIX, ILLEGAL_IN_NAME, workspaceRoot } from '../core/paths.js'
 import { ok, fail, TEXT_OUTPUT } from '../core/result.js'
 import { RECORD_NAME, recordLine, appendRecord } from '../core/record.js'
@@ -65,31 +66,20 @@ async function readRemaining(file) {
 }
 
 /**
- * 解析模型输出：只要 matches（属于这个题目的句序号）。
+ * 校验器：只要 matches（属于这个题目的句序号）。
  * 词名不由模型决定——题目就是词名，由工具填。
  */
-function parseClaim(raw) {
-    const check = (v) => {
-        if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('顶层不是对象')
-        if (!Array.isArray(v.matches)) throw new Error('matches 不是数组')
-        for (const [i, s] of v.matches.entries()) {
-            if (!Number.isInteger(s)) throw new Error(`matches[${i}] 必须是句序号（整数）`)
-        }
-        return { matches: v.matches }
+function checkClaim(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('顶层不是对象')
+    if (!Array.isArray(v.matches)) throw new Error('matches 不是数组')
+    for (const [i, s] of v.matches.entries()) {
+        if (!Number.isInteger(s)) throw new Error(`matches[${i}] 必须是句序号（整数）`)
     }
+    return { matches: v.matches }
+}
 
-    try {
-        return check(JSON.parse(raw))
-    } catch (err) {
-        const start = raw.indexOf('{')
-        const end = raw.lastIndexOf('}')
-        if (start === -1 || end <= start) throw new Error(`模型未返回 JSON\n原始输出：${raw.slice(0, 500)}`)
-        try {
-            return check(JSON.parse(raw.slice(start, end + 1)))
-        } catch {
-            throw new Error(`模型返回的 JSON 不合格：${err?.message ?? err}\n原始输出：${raw.slice(0, 500)}`)
-        }
-    }
+function parseClaim(raw) {
+    return parseModelJson(raw, checkClaim)
 }
 
 /**

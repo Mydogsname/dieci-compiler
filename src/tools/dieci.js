@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { callModel } from '../core/llm.js'
+import { parseModelJson } from '../core/json.js'
 import { ok, fail, TEXT_OUTPUT } from '../core/result.js'
 import { checkNotes, semanticPathFor } from '../core/text.js'
 
@@ -49,51 +50,41 @@ const SYSTEM_MATCH = `你是叠词器。读多份已编号的语义文件，跨�
 const DIRECTIONS = ['entity', 'topic', 'attribute']
 
 // ─── 解析 JSON ───
+/** 校验器：不合格就 throw，合格返回 { entries, ambiguities } */
+function checkPairs(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('顶层不是对象')
+    if (!Array.isArray(v.entries)) throw new Error('entries 不是数组')
+
+    for (const [i, e] of v.entries.entries()) {
+        if (!e || typeof e !== 'object') throw new Error(`entries[${i}] 不是对象`)
+        if (typeof e.term !== 'string' || !e.term.trim()) {
+            throw new Error(`entries[${i}].term 缺失或为空`)
+        }
+        if (!Array.isArray(e.matches)) throw new Error(`entries[${i}].matches 不是数组`)
+        for (const [j, m] of e.matches.entries()) {
+            if (!m || typeof m !== 'object') throw new Error(`entries[${i}].matches[${j}] 不是对象`)
+            if (!Number.isInteger(m.src) || !Number.isInteger(m.s)) {
+                throw new Error(`entries[${i}].matches[${j}] 必须写成 {"src": 素材序号, "s": 句序号}`)
+            }
+        }
+    }
+
+    const ambiguities = v.ambiguities ?? []
+    if (!Array.isArray(ambiguities)) throw new Error('ambiguities 不是数组')
+    for (const [i, a] of ambiguities.entries()) {
+        if (!a || typeof a !== 'object') throw new Error(`ambiguities[${i}] 不是对象`)
+        if (typeof a.part !== 'string' || !a.part.trim()) throw new Error(`ambiguities[${i}].part 缺失`)
+        if (!Array.isArray(a.could_mean) ||
+            a.could_mean.some(s => typeof s !== 'string' || !s.trim())) {
+            throw new Error(`ambiguities[${i}].could_mean 不是字符串数组`)
+        }
+    }
+
+    return { entries: v.entries, ambiguities }
+}
+
 function parsePairs(raw) {
-    const check = (v) => {
-        if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('顶层不是对象')
-        if (!Array.isArray(v.entries)) throw new Error('entries 不是数组')
-
-        for (const [i, e] of v.entries.entries()) {
-            if (!e || typeof e !== 'object') throw new Error(`entries[${i}] 不是对象`)
-            if (typeof e.term !== 'string' || !e.term.trim()) {
-                throw new Error(`entries[${i}].term 缺失或为空`)
-            }
-            if (!Array.isArray(e.matches)) throw new Error(`entries[${i}].matches 不是数组`)
-            for (const [j, m] of e.matches.entries()) {
-                if (!m || typeof m !== 'object') throw new Error(`entries[${i}].matches[${j}] 不是对象`)
-                if (!Number.isInteger(m.src) || !Number.isInteger(m.s)) {
-                    throw new Error(`entries[${i}].matches[${j}] 必须写成 {"src": 素材序号, "s": 句序号}`)
-                }
-            }
-        }
-
-        const ambiguities = v.ambiguities ?? []
-        if (!Array.isArray(ambiguities)) throw new Error('ambiguities 不是数组')
-        for (const [i, a] of ambiguities.entries()) {
-            if (!a || typeof a !== 'object') throw new Error(`ambiguities[${i}] 不是对象`)
-            if (typeof a.part !== 'string' || !a.part.trim()) throw new Error(`ambiguities[${i}].part 缺失`)
-            if (!Array.isArray(a.could_mean) ||
-                a.could_mean.some(s => typeof s !== 'string' || !s.trim())) {
-                throw new Error(`ambiguities[${i}].could_mean 不是字符串数组`)
-            }
-        }
-
-        return { entries: v.entries, ambiguities }
-    }
-
-    try {
-        return check(JSON.parse(raw))
-    } catch (err) {
-        const start = raw.indexOf('{')
-        const end = raw.lastIndexOf('}')
-        if (start === -1 || end <= start) throw new Error(`模型未返回 JSON\n原始输出：${raw.slice(0, 500)}`)
-        try {
-            return check(JSON.parse(raw.slice(start, end + 1)))
-        } catch {
-            throw new Error(`模型返回的 JSON 不合格：${err?.message ?? err}\n原始输出：${raw.slice(0, 500)}`)
-        }
-    }
+    return parseModelJson(raw, checkPairs)
 }
 
 // ─── 序号回填 + 全局独占 ───

@@ -79,7 +79,7 @@ const runTool = makeToolRunner({ prefix: 'dieci' })
  * @returns {Promise<{ kind: 'success'|'error', text: string }>}
  */
 export async function runDieci(ctx, invocation) {
-    if (invocation.rawInput.trim().length > 0) {
+    if (String(invocation?.rawInput ?? '').trim().length > 0) {
         return { kind: 'error', text: USAGE }
     }
 
