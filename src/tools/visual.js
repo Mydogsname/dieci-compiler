@@ -16,7 +16,8 @@ import { assembleVisual, parseEntries, renderEntries } from '../core/visual.js'
  * 画 的词条逐字原样保留，不画 的词连同理由只进面板。产物与注释表同构，
  * render 显式读它，不需要知道「哪些词不该画」。
  *
- * 骨架阶段只搭结构：判定口径与失败策略留了 TODO，细节确认后再收口。
+ * 同指合并：同一个实体在画面上是一个东西（某物与它的颜色、部件、别称），
+ * 模型用 merge_into 把其余词并进一个块，块名用那个词——render 拿到的画面表里一个实体只有一个块。
  */
 
 const SYSTEM = `你在做画面筛选。给你一张注释表：每个词条是「词：原句」，缩进续行属于同一条。
@@ -25,15 +26,18 @@ const SYSTEM = `你在做画面筛选。给你一张注释表：每个词条是�
 - 能：报 画。
 - 不能：报 不画，并给一句理由（任何没有位置和形状的词都算，不限于某一类）。
 
+同指合并：两个词在画面上是同一个东西（同一实体的不同叫法、颜色、部件），并成一个块——
+画 的那个词用 merge_into 指到块名（块名必须是另一个 画 的词）；被合并的词仍报 画: true，并写 merge_into。
+
 只报判定，不抄原句、不解释、不写别的字段。
-直接输出 JSON：{ "verdicts": [ { "term": "词", "画": true, "why": "可不写" } ] }`
+直接输出 JSON：{ "verdicts": [ { "term": "词", "画": true, "why": "可不写", "merge_into": "块名（可选）" } ] }`
 
 // TODO（细节待定）：
-// · 判定口径要不要写死示例（光线 / 色彩 / 氛围 / 主体 不画，黑色扩散 画）？
+// · 判定口径要不要写死示例？
 // · 缺判定是 fail 不落盘，还是只告警？
 // · 要不要回炉重判？
 
-/** 校验器：verdicts 数组，每项 { term, 画: boolean, why?: string } */
+/** 校验器：verdicts 数组，每项 { term, 画: boolean, why?: string, merge_into?: string } */
 function checkVerdicts(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('顶层不是对象')
     if (!Array.isArray(v.verdicts)) throw new Error('verdicts 不是数组')
@@ -41,6 +45,9 @@ function checkVerdicts(v) {
         if (!d || typeof d !== 'object') throw new Error(`verdicts[${i}] 不是对象`)
         if (typeof d.term !== 'string' || !d.term.trim()) throw new Error(`verdicts[${i}].term 缺失`)
         if (typeof d.画 !== 'boolean') throw new Error(`verdicts[${i}].画 不是布尔`)
+        if (d.merge_into !== undefined && typeof d.merge_into !== 'string') {
+            throw new Error(`verdicts[${i}].merge_into 必须是字符串`)
+        }
     }
     return v
 }
@@ -53,11 +60,12 @@ export function makeVisualTool({ ctx } = {}) {
 - note：注释表绝对路径数组，可选；缺省扫 <工作区>\\叠词\\ 下全部 *-注释.txt。
 - out：画面注释表落盘路径，可选；缺省 <工作区>\\叠词\\<工作区名>-画面.txt（不带 -注释 后缀，免得被默认扫描卷进去）。
 【产物】
-- 画面注释表：只含 画 的词条，格式与注释表同构，句子逐字原样。
-- 面板：不画 的词 + 理由；缺判定、越界判定、重复判定的计数。
+- 画面注释表：只含 画 的词条，格式与注释表同构，句子逐字原样；同指的词并成一个块。
+- 面板：不画 的词 + 理由；同指合并清单；缺判定、越界判定、重复判定的计数。
 【纪律】
 - 模型只报判定，词条句子由代码回填，杜绝改字。
-- 每个词恰好一个判定；缺判定不落盘（骨架阶段）。
+- 每个词恰好一个判定；merge_into 指到另一个画词时并成一个块（句子逐字挂到块后），目标找不到就自己成块。
+- 缺判定不落盘（骨架阶段）。
 - 本工具不出成品；渲染请交给 render。`,
         parameters: {
             note: {
@@ -123,6 +131,9 @@ export function makeVisualTool({ ctx } = {}) {
                 }
                 if (assembled.duplicated.length) {
                     notes.push(`同一个词判了多次，只取第一个：${assembled.duplicated.join(' / ')}`)
+                }
+                if (assembled.merged.length) {
+                    notes.push(`同指合并：${assembled.merged.map(m => `${m.term} → ${m.into}`).join(' / ')}`)
                 }
 
                 const lines = [

@@ -5,6 +5,7 @@
  *   · 词条解析（顶格条目、缩进续行、无主续行）
  *   · 逐字组装（与输入一字不差）
  *   · 判定对账（画 / 不画 / 缺判定 / 越界 / 重复）
+ *   · 同指合并（merge_into 并块、目标不存在时自己成块）
  */
 import { parseEntries, renderEntries, assembleVisual } from '../src/core/visual.js'
 
@@ -43,6 +44,24 @@ const dup = assembleVisual(entries, [...verdicts, { term: '光线', 画: true }]
 t('重复判定只取第一个', dup.duplicated.join() === '光线' && dup.entries.length === 1)
 
 t('空白不影响对账', assembleVisual([{ term: '天空', lines: ['天空：云。'] }], [{ term: ' 天空 ', 画: true }]).entries.length === 1)
+
+// ─── 同指合并 ───
+const MERGED = '金鱼：一条鱼。\n尾巴：鱼的尾巴。\n黑色：那团黑。\n'
+const mEntries = parseEntries(MERGED)
+const mr = assembleVisual(mEntries, [
+    { term: '金鱼', 画: true },
+    { term: '尾巴', 画: true, merge_into: '金鱼' },
+    { term: '黑色', 画: true, merge_into: '金鱼' },
+])
+t('同指合并成一个块', mr.entries.length === 1 && mr.entries[0].term === '金鱼')
+t('被合并的句子挂到块后', mr.entries[0].lines.length === 3)
+t('合并清单报出来', mr.merged.map(m => `${m.term}→${m.into}`).join() === '尾巴→金鱼,黑色→金鱼')
+
+const noTarget = assembleVisual(parseEntries('甲：甲句。\n乙：乙句。\n'), [
+    { term: '甲', 画: true },
+    { term: '乙', 画: true, merge_into: '丙' },
+])
+t('合并目标不存在就自己成块', noTarget.entries.length === 2 && noTarget.merged.length === 0)
 
 console.log(bad ? `\n${bad} 项未通过` : '\n全部通过')
 process.exit(bad ? 1 : 0)

@@ -42,6 +42,7 @@ t('重复行被指出来', checkNotes('甲。甲。', '甲。\n甲。\n').proble
 // ─── 取词与命名 ───
 const note = '金鱼：然后我看见了那条金鱼。\n  它就在浅水处。\n光线：出海口的方向也黑了。\n'
 t('只认顶格条目', JSON.stringify(noteTerms(note)) === JSON.stringify(['金鱼', '光线']))
+t('单字词也成词', JSON.stringify(noteTerms('岸：或者岸已经没了。\n')) === JSON.stringify(['岸']))
 t('主题转文件名', themeFileName('黑色金鱼/生图') === '黑色金鱼_生图')
 t('主题全空时兜底', themeFileName('   ') === '指定主题')
 

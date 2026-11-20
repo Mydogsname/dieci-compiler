@@ -3,7 +3,7 @@
  *
  * visual 的产物是一张「只含画面词的注释表」：词条格式与 dieci / supplement 完全一致，
  * 句子逐字原样，不增不减。哪个词算画面由模型在 tools/visual.js 里判；
- * 这里只做确定性的事：解析词条、按判定对账、组装文本、报告问题。
+ * 这里只做确定性的事：解析词条、按判定对账、同指合并、组装文本、报告问题。
  *
  * 纪律：本文件不碰 fs、不调模型，可直接单测。
  */
@@ -54,15 +54,18 @@ export function renderEntries(entries) {
  *
  * 判定用 squash 对账：模型把词写成「黑色 扩散」也认。
  * 每个词恰好一个判定：缺判定的进 missing，越界的进 unknown，重复的进 duplicated。
+ * 同指合并：merge_into 指到另一个 画 的词时，句子逐字挂到目标块后，块名用目标词；
+ * 目标找不到（不画、越界、没判定）就不合并、自己成块——宁可多一块，不丢词。
  *
  * @param {Array<{ term: string, lines: string[] }>} entries 注释表里的词条
- * @param {Array<{ term: string, 画: boolean, why?: string }>} verdicts 模型判定
+ * @param {Array<{ term: string, 画: boolean, why?: string, merge_into?: string }>} verdicts 模型判定
  * @returns {{
  *   entries: Array<{ term: string, lines: string[] }>,
  *   skipped: Array<{ term: string, why: string }>,
  *   missing: string[],
  *   unknown: string[],
  *   duplicated: string[],
+ *   merged: Array<{ term: string, into: string }>,
  * }}
  */
 export function assembleVisual(entries, verdicts) {
@@ -77,6 +80,7 @@ export function assembleVisual(entries, verdicts) {
         map.set(key, v)
     }
 
+    // ── 判定对账 ──
     const kept = []
     const skipped = []
     const missing = []
@@ -97,5 +101,48 @@ export function assembleVisual(entries, verdicts) {
         if (!known.has(squash(t)) && !unknown.includes(t)) unknown.push(t)
     }
 
-    return { entries: kept, skipped, missing, unknown, duplicated }
+    // ── 同指合并 ──
+    // 同一实体在画面上是一个东西（某物与它的颜色/部件/别称），块名用 merge_into 指到的词。
+    const blockOf = new Map()
+    const blocks = []
+    const merged = []
+
+    // 第一遍：没被合并的词各自成块
+    for (const e of kept) {
+        const v = map.get(squash(e.term))
+        const into = v?.merge_into ? String(v.merge_into).trim() : ''
+        if (into && squash(into) !== squash(e.term)) continue
+        const block = { term: e.term, lines: [...e.lines] }
+        blockOf.set(squash(e.term), block)
+        blocks.push(block)
+    }
+
+    // 第二遍：被合并的词挂到目标块后面（沿 merge_into 找）
+    for (const e of kept) {
+        const v = map.get(squash(e.term))
+        const into = v?.merge_into ? String(v.merge_into).trim() : ''
+        if (!into || squash(into) === squash(e.term)) continue
+
+        let key = squash(into)
+        let target = null
+        for (let guard = 0; guard < 8; guard++) {
+            target = blockOf.get(key)
+            if (target) break
+            const w = map.get(key)
+            const next = w?.merge_into ? squash(w.merge_into) : ''
+            if (!next || next === key) break
+            key = next
+        }
+
+        if (!target) {
+            const block = { term: e.term, lines: [...e.lines] }
+            blockOf.set(squash(e.term), block)
+            blocks.push(block)
+            continue
+        }
+        target.lines.push(...e.lines)
+        merged.push({ term: e.term, into: target.term })
+    }
+
+    return { entries: blocks, skipped, missing, unknown, duplicated, merged }
 }

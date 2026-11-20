@@ -84,7 +84,7 @@ function parseClaim(raw) {
 
 /**
  * 句序号回填：模型只报序号，原句由本工具取回。
- * 词只有一个——就是这个题目；不够 2 句不成组（单条依据只是标签）。
+ * 词只有一个——就是这个题目；1 句也成组（不再要求 2 句）。
  * @returns {{ entry: { term: string, matches: any[] } | null, claimed: Set<number>, outOfRange: number, duplicated: number, thin: number }}
  */
 function resolveClaims(bareLines, matches, term) {
@@ -106,7 +106,7 @@ function resolveClaims(bareLines, matches, term) {
         kept.push({ index: s, sentence: bareLines[s - 1] })
     }
 
-    if (kept.length < 2) {
+    if (kept.length < 1) {
         return { entry: null, claimed: new Set(), outOfRange, duplicated, thin: kept.length }
     }
 
@@ -149,14 +149,14 @@ function titleFromTopic(topic) {
 function renderPanel({ title, entry, taken, left, paths, dropped }) {
     const lines = [
         `题目：${title}`,
-        entry ? `注释表：1 个词（${entry.term}）、${taken} 句。` : '注释表：未成立（不足 2 句）',
+        entry ? `注释表：1 个词（${entry.term}）、${taken} 句。` : '注释表：未成立（0 句）',
         `剩余文本：取走 ${taken} 句，剩 ${left} 句。`,
     ]
 
     const notes = []
     if (dropped.duplicated) notes.push(`丢弃 ${dropped.duplicated} 条重复引用（同一句报了两次）`)
     if (dropped.outOfRange) notes.push(`丢弃 ${dropped.outOfRange} 条越界引用`)
-    if (dropped.thin) notes.push(`题目只命中 ${dropped.thin} 句，不足 2 句，未成组`)
+    if (dropped.thin) notes.push(`题目命中 ${dropped.thin} 句，未成组`)
     if (notes.length) lines.push('', ...notes.map(n => `注：${n}`))
 
     if (entry) {
@@ -187,7 +187,7 @@ export function makeSupplementTool({ ctx } = {}) {
 - out：可选。注释表落点，缺省 叠词\\<题目>-注释.txt。
 - outRecord：可选。提取记录落点，缺省 根目录\\提取记录.txt。
 【产物】
-- 注释表：只有一条「<题目>：第 1 句」，其余句两空格缩进。没有凑够 2 句就不成组、不落盘。
+- 注释表：只有一条「<题目>：第 1 句」，其余句两空格缩进。整句都不属于题目（0 句）才不成组、不落盘。
 - 剩余文本：被取走的句子删掉，未引用的原样保留（只减不增）。
 - 提取记录：追加一行「时间 工具 题目 取走 N 句 剩余 M 句」。
 【纪律】
