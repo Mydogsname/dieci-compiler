@@ -6,6 +6,7 @@ import { parseModelJson } from '../core/json.js'
 import { OUT_DIR, PLAIN_SUFFIX, REMAIN_SUFFIX, ILLEGAL_IN_NAME, workspaceRoot } from '../core/paths.js'
 import { ok, fail, TEXT_OUTPUT } from '../core/result.js'
 import { RECORD_NAME, recordLine, appendRecord } from '../core/record.js'
+import { renderAnnotation } from '../core/annotate.js'
 
 /**
  * supplement（补充）—— 有题提取：从剩余文本里按题目另立一张主题注释表。
@@ -115,17 +116,8 @@ function resolveClaims(bareLines, matches, term) {
 }
 
 // ─── 渲染 ───
-
-/** 注释表正文：一个词一条，首句跟「词：」后，其余两空格缩进续行。 */
-function renderAnnotation(entries) {
-    const lines = []
-    for (const e of entries) {
-        e.matches.forEach((m, i) => {
-            lines.push(i === 0 ? `${e.term}：${m.sentence}` : `  ${m.sentence}`)
-        })
-    }
-    return lines.length ? lines.join('\n') + '\n' : ''
-}
+// 注释表正文：一个词一条，首句跟「词：」后，其余两空格缩进续行——与 dieci 同构，
+// 渲染在 core/annotate.js，两边共用。
 
 /** 剩余文本写回：被取走的行删掉，其余原样保留（含（来源）前缀）。 */
 function renderRemaining(lines, claimed) {

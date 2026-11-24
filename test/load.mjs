@@ -77,7 +77,7 @@ try {
     process.exit(1)
 }
 
-const WANT = ['decompose', 'check_notes', 'dieci', 'compose', 'supplement', 'render', 'visual']
+const WANT = ['decompose', 'check_notes', 'dieci', 'compose', 'supplement']
 const got = tools.map(t => t.name)
 for (const n of WANT) {
     const has = got.includes(n)

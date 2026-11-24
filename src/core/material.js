@@ -1,13 +1,12 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { OUT_DIR, PLAIN_SUFFIX, REMAIN_SUFFIX } from './paths.js'
-import { noteTerms, workspaceName } from './text.js'
+import { workspaceName } from './text.js'
 
 /**
  * 读原料：注释表在哪、剩余文本在哪、各有几层。
  *
- * compose 与 render 共用同一套规则，避免「同一逻辑两个副本」——
- * 上次抽公共模块就是为了这个。
+ * compose 用这套规则找注释表；抽成公共模块，避免「同一逻辑两个副本」。
  */
 
 /**
@@ -26,31 +25,6 @@ export async function scanNotes(root) {
     const head = names.filter(n => n === primary)
     const rest = names.filter(n => n !== primary).sort()
     return [...head, ...rest].map(n => path.join(dir, n))
-}
-
-/**
- * 读注释表：给了路径就用给的（只认绝对路径），没给就扫 叠词/。
- * 只读文件、只提词名，不解析注释内容。
- * @param {string} root 工作区绝对路径
- * @param {unknown} given 调用方给的路径数组（可选）
- * @returns {Promise<{ paths: string[], texts: string[], terms: string[] }>}
- */
-export async function readNotes(root, given) {
-    const list = []
-    if (Array.isArray(given)) {
-        for (const p of given) {
-            const v = String(p ?? '').trim()
-            if (v && path.isAbsolute(v)) list.push(v)
-        }
-    }
-    const paths = list.length ? [...new Set(list)] : await scanNotes(root)
-    const texts = []
-    for (const p of paths) {
-        const raw = await fs.readFile(p, 'utf-8').catch(() => null)
-        if (raw?.trim()) texts.push(raw.trim())
-    }
-    const terms = [...new Set(texts.flatMap(t => noteTerms(t)))]
-    return { paths, texts, terms }
 }
 
 /**

@@ -5,6 +5,7 @@ import { callModel } from '../core/llm.js'
 import { parseModelJson } from '../core/json.js'
 import { ok, fail, TEXT_OUTPUT } from '../core/result.js'
 import { checkNotes, semanticPathFor } from '../core/text.js'
+import { renderAnnotation } from '../core/annotate.js'
 
 /**
  * dieci —— 多份语义文件 → 两份数据文件。
@@ -138,19 +139,8 @@ function collectLeftovers(loaded, claimed) {
 }
 
 // ─── 渲染 ───
-/**
- * 注释正文：一个词一条，首句跟在「词：」后，其余句子两空格缩进作续行。
- * 不写标题、不写统计、不写来源——这个文件只表达「哪些句子属于同一个词」。
- */
-function renderAnnotation(resolved) {
-    const lines = []
-    for (const e of resolved.entries) {
-        e.matches.forEach((m, i) => {
-            lines.push(i === 0 ? `${e.term}：${m.sentence}` : `  ${m.sentence}`)
-        })
-    }
-    return lines.length ? lines.join('\n') + '\n' : ''
-}
+// 注释正文：一个词一条，首句跟在「词：」后，其余句子两空格缩进作续行。
+// 与 supplement 的产物同构，渲染在 core/annotate.js，两边共用。
 
 /**
  * 剩余文本正文：一行一句，前置（来源文件），原样不改。
@@ -316,7 +306,7 @@ export function makeDieciTool({ ctx } = {}) {
 
                 const resolved = resolveRefs(loaded, parsed)
                 const leftovers = collectLeftovers(loaded, resolved.claimed)
-                const annotation = renderAnnotation(resolved)
+                const annotation = renderAnnotation(resolved.entries)
                 const residual = renderResidual(leftovers)
 
                 // ── 3. 落盘两份数据文件 ──

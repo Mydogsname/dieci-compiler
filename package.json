@@ -6,7 +6,7 @@
   "main": "src/index.js",
   "license": "MIT",
   "scripts": {
-    "test": "node test/text.mjs && node test/blocks.mjs && node test/visual.mjs && node test/host-imports.mjs && node test/load.mjs"
+    "test": "node test/text.mjs && node test/host-imports.mjs && node test/load.mjs"
   },
   "keywords": [
     "dsh-plugin",
