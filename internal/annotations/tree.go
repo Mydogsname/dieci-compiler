@@ -4,16 +4,26 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 type CodeLink struct {
 	AnnotationID string
 	Path         string
-	CommitSHA    string
+	Language     string
+	StartLine    int
+	EndLine      int
 	Relation     string
-	LineCount    *int
-	Binary       bool
-	CreatedAt    string
+	SnippetID    string
+	CapturedAt   string
+}
+
+func shortTime(value string) string {
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return value
+	}
+	return parsed.Local().Format("2006-01-02 15:04")
 }
 
 // RenderTree 按父子层级渲染注释；同级按创建时间、再按 ID 排序。
@@ -21,7 +31,7 @@ func RenderTree(list []Annotation) string {
 	return RenderTreeWithLinks(list, nil)
 }
 
-// RenderTreeWithLinks 在注释正文下显示注释与 Git 代码引用的关系。
+// RenderTreeWithLinks 在注释正文下显示功能说明关联的代码片段位置与采集时间。
 func RenderTreeWithLinks(list []Annotation, links []CodeLink) string {
 	if len(list) == 0 {
 		return "还没有任何注释。"
@@ -36,8 +46,11 @@ func RenderTreeWithLinks(list []Annotation, links []CodeLink) string {
 			if a.Path != b.Path {
 				return a.Path < b.Path
 			}
-			if a.CommitSHA != b.CommitSHA {
-				return a.CommitSHA < b.CommitSHA
+			if a.StartLine != b.StartLine {
+				return a.StartLine < b.StartLine
+			}
+			if a.EndLine != b.EndLine {
+				return a.EndLine < b.EndLine
 			}
 			return a.Relation < b.Relation
 		})
@@ -73,23 +86,15 @@ func RenderTreeWithLinks(list []Annotation, links []CodeLink) string {
 			prefix = "└─ "
 		}
 		lines = append(lines, strings.Repeat("  ", depth)+prefix+
-			"["+KindLabel(annotation.Kind)+"] "+annotation.ID+" "+annotation.Title)
+			"["+KindLabel(annotation.Kind)+"] "+annotation.ID+" "+annotation.Title+
+			"（创建 "+shortTime(annotation.CreatedAt)+"）")
 		for _, line := range strings.Split(annotation.Statement, "\n") {
 			lines = append(lines, strings.Repeat("  ", depth+1)+strings.TrimRight(line, "\r"))
 		}
 		for _, link := range linksByAnnotation[annotation.ID] {
-			shortCommit := link.CommitSHA
-			if len(shortCommit) > 7 {
-				shortCommit = shortCommit[:7]
-			}
-			detail := ""
-			if link.LineCount != nil {
-				detail = fmt.Sprintf("，%d 行", *link.LineCount)
-			} else if link.Binary {
-				detail = "，二进制"
-			}
-			lines = append(lines, fmt.Sprintf("%s↳ %s @ %s（%s%s）",
-				strings.Repeat("  ", depth+1), link.Path, shortCommit, link.Relation, detail))
+			lines = append(lines, fmt.Sprintf("%s↳ %s:%d-%d（%s，%s，采集 %s）",
+				strings.Repeat("  ", depth+1), link.Path, link.StartLine, link.EndLine,
+				link.Language, link.Relation, shortTime(link.CapturedAt)))
 		}
 		for _, child := range children[annotation.ID] {
 			render(child, depth+1)

@@ -164,16 +164,41 @@ func Add(root string, input AddInput) (Annotation, error) {
 		} else if loadErr != nil {
 			return loadErr
 		}
-		if normalized.ParentID != "" {
-			found := false
-			for _, annotation := range doc.Annotations {
-				if annotation.ID == normalized.ParentID {
-					found = true
+		byID := make(map[string]Annotation, len(doc.Annotations))
+		for _, annotation := range doc.Annotations {
+			byID[annotation.ID] = annotation
+		}
+		if IsFeature(normalized.Kind) {
+			if normalized.ParentID == "" {
+				return errors.New("功能说明 kind=feature 必须指定 --parent，作为业务注释的子注释")
+			}
+			if _, ok := byID[normalized.ParentID]; !ok {
+				return fmt.Errorf("父注释不存在：%s", normalized.ParentID)
+			}
+			cursor := normalized.ParentID
+			foundBusiness := false
+			for cursor != "" {
+				parent, ok := byID[cursor]
+				if !ok {
+					return fmt.Errorf("父注释不存在：%s", cursor)
+				}
+				if !IsFeature(parent.Kind) {
+					foundBusiness = true
 					break
 				}
+				cursor = parent.ParentID
 			}
+			if !foundBusiness {
+				return errors.New("功能说明的父注释链必须通向业务注释")
+			}
+		}
+		if normalized.ParentID != "" {
+			parent, found := byID[normalized.ParentID]
 			if !found {
 				return fmt.Errorf("父注释不存在：%s", normalized.ParentID)
+			}
+			if !IsFeature(normalized.Kind) && IsFeature(parent.Kind) {
+				return fmt.Errorf("业务注释不能挂在功能说明 %s 下面", normalized.ParentID)
 			}
 		}
 		existing := make(map[string]bool, len(doc.Annotations))
@@ -196,6 +221,7 @@ func Add(root string, input AddInput) (Annotation, error) {
 			UpdatedAt: now,
 		}
 		doc.Annotations = append(doc.Annotations, added)
+		doc.SchemaVersion = SchemaVersion
 		if validateErr := validateDocument(doc); validateErr != nil {
 			return validateErr
 		}

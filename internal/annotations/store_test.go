@@ -42,7 +42,7 @@ func TestInitAndAdd(t *testing.T) {
 		t.Fatalf("unexpected annotation: %#v", goal)
 	}
 	requirement, err := Add(root, AddInput{
-		Kind: "requirement", Title: "提交要说明", Statement: "后续版本再接入 Git 提交检查。", ParentID: goal.ID,
+		Kind: "requirement", Title: "层级注释", Statement: "注释可以挂在父注释下面。", ParentID: goal.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +58,7 @@ func TestInitAndAdd(t *testing.T) {
 	if len(doc.Annotations) != 2 || doc.SchemaVersion != SchemaVersion {
 		t.Fatalf("unexpected doc: %#v", doc)
 	}
-	if found, ok := Find(doc.Annotations, requirement.ID); !ok || found.Title != "提交要说明" {
+	if found, ok := Find(doc.Annotations, requirement.ID); !ok || found.Title != "层级注释" {
 		t.Fatalf("find failed: %#v %v", found, ok)
 	}
 }
@@ -96,6 +96,55 @@ func TestAddValidationDoesNotModifyStore(t *testing.T) {
 	}
 	if _, err := Add(root, AddInput{Kind: "note", Title: "x", Statement: "y", ParentID: goal.ID + "-missing"}); err == nil {
 		t.Fatal("missing parent accepted")
+	}
+}
+
+func TestFeatureMustBeUnderBusinessAnnotation(t *testing.T) {
+	root := t.TempDir()
+	goal, err := Add(root, AddInput{Kind: "goal", Title: "目标", Statement: "业务目标"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Add(root, AddInput{Kind: "feature", Title: "孤立功能", Statement: "没有父注释"}); err == nil {
+		t.Fatal("feature without parent accepted")
+	}
+	if _, err := Add(root, AddInput{
+		Kind: "feature", Title: "坏父级", Statement: "父级不存在", ParentID: "ann-missing",
+	}); err == nil {
+		t.Fatal("feature with missing parent accepted")
+	}
+	requirement, err := Add(root, AddInput{
+		Kind: "requirement", Title: "需求", Statement: "业务需求", ParentID: goal.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	feature, err := Add(root, AddInput{
+		Kind: "feature", Title: "功能", Statement: "具体做一件事", ParentID: requirement.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nested, err := Add(root, AddInput{
+		Kind: "feature", Title: "子功能", Statement: "功能下面还能细分功能", ParentID: feature.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nested.ParentID != feature.ID {
+		t.Fatalf("nested feature parent wrong: %#v", nested)
+	}
+	if _, err := Add(root, AddInput{
+		Kind: "note", Title: "业务挂在功能下", Statement: "不允许反向层级", ParentID: feature.ID,
+	}); err == nil {
+		t.Fatal("business annotation under feature accepted")
+	}
+	doc, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.SchemaVersion != SchemaVersion {
+		t.Fatalf("schema version = %d, want %d", doc.SchemaVersion, SchemaVersion)
 	}
 }
 

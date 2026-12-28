@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
-	"github.com/Mydogsname/dieci-compiler/internal/bindings"
+	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
 
 //go:embed index.html
@@ -19,7 +19,7 @@ var indexHTML []byte
 type payload struct {
 	GeneratedAt string                   `json:"generatedAt"`
 	Annotations []annotations.Annotation `json:"annotations"`
-	Bindings    []bindings.Binding       `json:"bindings"`
+	Snippets    []snippets.Snippet       `json:"snippets"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -63,7 +63,7 @@ func Handler(root string) http.Handler {
 			writeJSON(w, status, map[string]string{"error": err.Error()})
 			return
 		}
-		bindDoc, err := bindings.Load(root)
+		snippetDoc, err := snippets.Load(root)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
@@ -71,7 +71,7 @@ func Handler(root string) http.Handler {
 		writeJSON(w, http.StatusOK, payload{
 			GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),
 			Annotations: doc.Annotations,
-			Bindings:    bindDoc.Bindings,
+			Snippets:    snippetDoc.Snippets,
 		})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

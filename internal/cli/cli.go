@@ -12,12 +12,11 @@ import (
 	"strings"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
-	"github.com/Mydogsname/dieci-compiler/internal/bindings"
-	"github.com/Mydogsname/dieci-compiler/internal/codebind"
+	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 	"github.com/Mydogsname/dieci-compiler/internal/webui"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 const rootUsage = `dieci 收集 AI 写的结构化注释。
 
@@ -26,17 +25,18 @@ const rootUsage = `dieci 收集 AI 写的结构化注释。
   dieci annotate add --kind <类型> --title <标题> --body <正文> [--parent <注释ID>] [--json]
   dieci annotate add --from-json [--json]   # 从 stdin 读取 {kind,title,statement,parentId}
   dieci annotate list [--json]
-  dieci record --annotation <注释ID> --file <已提交文件> [--file ...] [--relation implements] [--json]
+  dieci record --feature <功能说明ID> --file <文件> --start <起始行> --end <结束行> [--relation implements] [--json]
   dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面
   dieci version
 
 注释类型：
   goal 目标 / module 模块 / requirement 需求 / constraint 约束
   scenario 场景 / acceptance 验收 / decision 决策 / note 说明
+  feature 功能说明（必须作为业务注释的子注释，用 --parent 指定）
 
-注释保存在 .dieci/annotations.json，代码关系保存在 .dieci/bindings.json。
-record 只读取 Git HEAD 中已提交且工作区无未提交改动的文件；不修改代码。
-当前不检查提交；hook / CI 留到后续版本。
+业务注释和功能说明保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json。
+record 读取工作区文件的实际行范围，保存代码原文、哈希和采集时间；不读取 Git commit，不修改代码。
+语义是否写得正确暂不判断，只保证结构完整、片段存在且能追到业务注释。
 `
 
 const annotateUsage = `用法：
@@ -46,10 +46,12 @@ const annotateUsage = `用法：
 `
 
 const recordUsage = `用法：
-  dieci record --annotation <注释ID> --file <仓库相对路径> [--file ...]
+  dieci record --feature <功能说明ID> --file <工作区相对路径> --start <起始行> --end <结束行>
                [--relation implements|supports|tests|references] [--json]
 
-只收集 Git HEAD 中已提交的文件；文件在工作区有未提交改动或尚未跟踪会被拒绝。
+读取文件的实际行范围（从 1 开始，含首尾），保存代码原文、哈希与采集时间。
+--feature 可以重复；每个代码片段至少关联一条 kind=feature 的功能说明。
+不读取 Git commit，不要求文件已提交，不修改代码。
 `
 
 type addResult struct {
@@ -60,19 +62,19 @@ type addResult struct {
 }
 
 type recordResult struct {
-	OK           bool               `json:"ok"`
-	AnnotationID string             `json:"annotationId,omitempty"`
-	CommitSHA    string             `json:"commitSha,omitempty"`
-	Bindings     []bindings.Binding `json:"bindings,omitempty"`
-	Skipped      int                `json:"skipped,omitempty"`
-	Path         string             `json:"path,omitempty"`
-	Error        string             `json:"error,omitempty"`
+	OK            bool                   `json:"ok"`
+	Snippet       *snippets.Snippet      `json:"snippet,omitempty"`
+	Created       bool                   `json:"created,omitempty"`
+	AddedFeatures []snippets.FeatureLink `json:"addedFeatures,omitempty"`
+	Skipped       int                    `json:"skipped,omitempty"`
+	Path          string                 `json:"path,omitempty"`
+	Error         string                 `json:"error,omitempty"`
 }
 
 type listResult struct {
 	SchemaVersion int                      `json:"schemaVersion"`
 	Annotations   []annotations.Annotation `json:"annotations"`
-	Bindings      []bindings.Binding       `json:"bindings"`
+	Snippets      []snippets.Snippet       `json:"snippets"`
 }
 
 type stringList []string
@@ -82,7 +84,7 @@ func (s *stringList) String() string { return strings.Join(*s, ",") }
 func (s *stringList) Set(value string) error {
 	value = strings.TrimSpace(value)
 	if value == "" {
-		return errors.New("文件路径不能为空")
+		return errors.New("参数值不能为空")
 	}
 	*s = append(*s, value)
 	return nil
@@ -303,33 +305,36 @@ func runList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "dieci: 读取注释失败：%v\n", err)
 		return 1
 	}
-	bindDoc, err := bindings.Load(cwd)
+	snippetDoc, err := snippets.Load(cwd)
 	if err != nil {
-		fmt.Fprintf(stderr, "dieci: 读取代码绑定失败：%v\n", err)
+		fmt.Fprintf(stderr, "dieci: 读取代码片段失败：%v\n", err)
 		return 1
 	}
 	if *jsonOut {
 		writeJSON(stdout, listResult{
 			SchemaVersion: doc.SchemaVersion,
 			Annotations:   doc.Annotations,
-			Bindings:      bindDoc.Bindings,
+			Snippets:      snippetDoc.Snippets,
 		})
 		return 0
 	}
-	links := make([]annotations.CodeLink, 0, len(bindDoc.Bindings))
-	for _, binding := range bindDoc.Bindings {
-		links = append(links, annotations.CodeLink{
-			AnnotationID: binding.AnnotationID,
-			Path:         binding.Path,
-			CommitSHA:    binding.CommitSHA,
-			Relation:     binding.Relation,
-			LineCount:    binding.LineCount,
-			Binary:       binding.Binary,
-			CreatedAt:    binding.CreatedAt,
-		})
+	links := make([]annotations.CodeLink, 0, len(snippetDoc.Snippets))
+	for _, snippet := range snippetDoc.Snippets {
+		for _, feature := range snippet.Features {
+			links = append(links, annotations.CodeLink{
+				AnnotationID: feature.AnnotationID,
+				Path:         snippet.FilePath,
+				Language:     snippet.Language,
+				StartLine:    snippet.StartLine,
+				EndLine:      snippet.EndLine,
+				Relation:     feature.Relation,
+				SnippetID:    snippet.ID,
+				CapturedAt:   snippet.CapturedAt,
+			})
+		}
 	}
-	fmt.Fprintf(stdout, "注释树（%d 条，代码关系 %d 条）\n\n%s\n",
-		len(doc.Annotations), len(bindDoc.Bindings),
+	fmt.Fprintf(stdout, "注释树（%d 条，代码片段 %d 个）\n\n%s\n",
+		len(doc.Annotations), len(snippetDoc.Snippets),
 		annotations.RenderTreeWithLinks(doc.Annotations, links))
 	return 0
 }
@@ -337,10 +342,12 @@ func runList(args []string, stdout, stderr io.Writer) int {
 func runRecord(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("record", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	annotationID := fs.String("annotation", "", "注释 ID")
-	relation := fs.String("relation", "implements", "关系："+strings.Join(bindings.RelationNames(), " / "))
-	var files stringList
-	fs.Var(&files, "file", "Git HEAD 中的仓库相对文件路径，可重复")
+	var featureIDs stringList
+	fs.Var(&featureIDs, "feature", "功能说明 ID（kind=feature），可重复")
+	file := fs.String("file", "", "工作区相对文件路径")
+	startLine := fs.Int("start", 0, "起始行（从 1 开始，包含）")
+	endLine := fs.Int("end", 0, "结束行（包含）")
+	relation := fs.String("relation", "implements", "关系："+strings.Join(snippets.RelationNames(), " / "))
 	jsonOut := fs.Bool("json", false, "输出 JSON")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -356,41 +363,46 @@ func runRecord(args []string, stdout, stderr io.Writer) int {
 		if *jsonOut {
 			writeJSON(stdout, recordResult{OK: false, Error: err.Error()})
 		}
-		fmt.Fprintf(stderr, "dieci: 收集代码失败：%v\n", err)
+		fmt.Fprintf(stderr, "dieci: 收集代码片段失败：%v\n", err)
 		return 1
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return fail(err)
 	}
-	result, err := codebind.Record(cwd, *annotationID, files, *relation)
+	result, err := snippets.Record(cwd, snippets.Input{
+		FeatureIDs: featureIDs,
+		FilePath:   *file,
+		StartLine:  *startLine,
+		EndLine:    *endLine,
+		Relation:   *relation,
+	})
 	if err != nil {
 		return fail(err)
 	}
 	if *jsonOut {
 		writeJSON(stdout, recordResult{
-			OK:           true,
-			AnnotationID: result.AnnotationID,
-			CommitSHA:    result.CommitSHA,
-			Bindings:     result.Added,
-			Skipped:      result.Skipped,
-			Path:         bindings.StoreDir + "/" + bindings.FileName,
+			OK:            true,
+			Snippet:       &result.Snippet,
+			Created:       result.Created,
+			AddedFeatures: result.AddedFeatures,
+			Skipped:       result.Skipped,
+			Path:          snippets.StoreDir + "/" + snippets.FileName,
 		})
 		return 0
 	}
-	fmt.Fprintf(stdout, "代码已收集并建立注释关系。\n注释：%s\n提交：%s\n新增绑定：%d\n跳过已存在：%d\n",
-		result.AnnotationID, result.CommitSHA, len(result.Added), result.Skipped)
-	for _, binding := range result.Added {
-		detail := ""
-		if binding.LineCount != nil {
-			detail = fmt.Sprintf("，%d 行", *binding.LineCount)
-		} else if binding.Binary {
-			detail += "，二进制"
-		}
-		fmt.Fprintf(stdout, "- %s（%s%s）→ %s [%s]\n",
-			binding.Path, binding.Relation, detail, binding.AnnotationID, binding.ID)
+	state := "复用已有代码片段"
+	if result.Created {
+		state = "新增代码片段"
 	}
-	fmt.Fprintf(stdout, "文件：%s\n", bindings.StoreDir+"/"+bindings.FileName)
+	fmt.Fprintf(stdout, "%s：%s\n位置：%s:%d-%d（%s）\n采集时间：%s\n新增功能关系：%d，跳过已存在：%d\n",
+		state, result.Snippet.ID, result.Snippet.FilePath,
+		result.Snippet.StartLine, result.Snippet.EndLine, result.Snippet.Language,
+		result.Snippet.CapturedAt, len(result.AddedFeatures), result.Skipped)
+	for _, feature := range result.AddedFeatures {
+		fmt.Fprintf(stdout, "- %s（%s）\n", feature.AnnotationID, feature.Relation)
+	}
+	fmt.Fprintf(stdout, "文件：%s\n", snippets.StoreDir+"/"+snippets.FileName)
 	return 0
 }
 

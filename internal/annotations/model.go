@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	SchemaVersion = 1
+	SchemaVersion = 2
 	StoreDir      = ".dieci"
 	StoreFileName = "annotations.json"
 )
@@ -21,7 +21,7 @@ var ErrNotInitialized = errors.New("尚未初始化注释库，请先运行 diec
 
 var kinds = []string{
 	"goal", "module", "requirement", "constraint",
-	"scenario", "acceptance", "decision", "note",
+	"scenario", "acceptance", "decision", "note", "feature",
 }
 
 var kindLabels = map[string]string{
@@ -33,6 +33,7 @@ var kindLabels = map[string]string{
 	"acceptance":  "验收",
 	"decision":    "决策",
 	"note":        "说明",
+	"feature":     "功能",
 }
 
 var statuses = map[string]bool{
@@ -83,6 +84,8 @@ func IsKind(value string) bool {
 	return false
 }
 
+func IsFeature(kind string) bool { return kind == "feature" }
+
 func KindLabel(kind string) string {
 	if label, ok := kindLabels[kind]; ok {
 		return label
@@ -114,8 +117,8 @@ func normalizeInput(input AddInput) (AddInput, error) {
 }
 
 func validateDocument(doc *Document) error {
-	if doc.SchemaVersion != SchemaVersion {
-		return fmt.Errorf("不支持的注释库版本：%d（需要 %d）", doc.SchemaVersion, SchemaVersion)
+	if doc.SchemaVersion != 1 && doc.SchemaVersion != SchemaVersion {
+		return fmt.Errorf("不支持的注释库版本：%d（需要 1 或 %d）", doc.SchemaVersion, SchemaVersion)
 	}
 	if doc.Annotations == nil {
 		return errors.New("annotations 必须是数组")
@@ -153,6 +156,9 @@ func validateDocument(doc *Document) error {
 	}
 	for _, annotation := range doc.Annotations {
 		if annotation.ParentID == "" {
+			if IsFeature(annotation.Kind) {
+				return fmt.Errorf("功能说明 %s 必须有父注释，不能是顶层注释", annotation.ID)
+			}
 			continue
 		}
 		if annotation.ParentID == annotation.ID {
@@ -160,6 +166,9 @@ func validateDocument(doc *Document) error {
 		}
 		if _, exists := byID[annotation.ParentID]; !exists {
 			return fmt.Errorf("注释 %s 的父注释不存在：%s", annotation.ID, annotation.ParentID)
+		}
+		if !IsFeature(annotation.Kind) && IsFeature(byID[annotation.ParentID].Kind) {
+			return fmt.Errorf("业务注释 %s 不能挂在功能说明 %s 下面", annotation.ID, annotation.ParentID)
 		}
 	}
 	// 父子关系必须无环。
@@ -184,6 +193,32 @@ func validateDocument(doc *Document) error {
 	for _, annotation := range doc.Annotations {
 		if err := visit(annotation.ID); err != nil {
 			return err
+		}
+	}
+	for _, annotation := range doc.Annotations {
+		if !IsFeature(annotation.Kind) {
+			continue
+		}
+		seen := map[string]bool{}
+		cursor := annotation.ParentID
+		foundBusiness := false
+		for cursor != "" {
+			if seen[cursor] {
+				return fmt.Errorf("功能说明 %s 的父注释链存在循环", annotation.ID)
+			}
+			seen[cursor] = true
+			parent, exists := byID[cursor]
+			if !exists {
+				return fmt.Errorf("功能说明 %s 的父注释不存在：%s", annotation.ID, cursor)
+			}
+			if !IsFeature(parent.Kind) {
+				foundBusiness = true
+				break
+			}
+			cursor = parent.ParentID
+		}
+		if !foundBusiness {
+			return fmt.Errorf("功能说明 %s 的父注释链必须通向业务注释", annotation.ID)
 		}
 	}
 	return nil

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,7 +65,7 @@ func TestCLIInitAddListJSON(t *testing.T) {
 	}
 
 	code, out, errOut = run(t, "", "annotate", "list")
-	if code != 0 || !strings.Contains(out, "注释树（2 条，代码关系 0 条）") ||
+	if code != 0 || !strings.Contains(out, "注释树（2 条，代码片段 0 个）") ||
 		!strings.Contains(out, "└─ [需求]") || errOut != "" {
 		t.Fatalf("human tree unexpected: %d %q %q", code, out, errOut)
 	}
@@ -114,33 +113,21 @@ func TestCLIListBeforeInitFails(t *testing.T) {
 	}
 }
 
-func TestCLIRecordAndListCodeLinks(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not found")
-	}
+func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 	t.Chdir(t.TempDir())
-	runGit := func(args ...string) {
-		cmd := exec.Command("git", args...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	runGit("init", "-q")
-	runGit("config", "user.name", "Dieci Test")
-	runGit("config", "user.email", "dieci@example.invalid")
-	runGit("config", "commit.gpgsign", "false")
-	runGit("config", "core.autocrlf", "false")
-	if err := os.WriteFile(filepath.Join(".", "main.go"), []byte("package main\nfunc main() {}\n"), 0o644); err != nil {
+	if err := os.MkdirAll("src", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runGit("add", "main.go")
-	runGit("commit", "-q", "-m", "initial")
+	if err := os.WriteFile(filepath.Join("src", "order.go"),
+		[]byte("package order\n\nfunc validate(amount int) bool {\n\treturn amount > 0\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if code, _, errOut := run(t, "", "init"); code != 0 {
 		t.Fatalf("init failed: %s", errOut)
 	}
 	code, out, errOut := run(t, "", "annotate", "add",
-		"--kind", "requirement", "--title", "主函数", "--body", "收集主函数代码。", "--json")
+		"--kind", "goal", "--title", "订单", "--body", "订单金额必须有效。", "--json")
 	if code != 0 {
 		t.Fatalf("add failed: %s", errOut)
 	}
@@ -148,8 +135,49 @@ func TestCLIRecordAndListCodeLinks(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &added); err != nil {
 		t.Fatal(err)
 	}
-	id := added.Annotation.ID
-	code, out, errOut = run(t, "", "record", "--annotation", id, "--file", "main.go", "--json")
+	goalID := added.Annotation.ID
+
+	code, out, errOut = run(t, "", "annotate", "add",
+		"--kind", "requirement", "--title", "下单前校验金额", "--body", "金额必须大于零。",
+		"--parent", goalID, "--json")
+	if code != 0 {
+		t.Fatalf("requirement add failed: %s", errOut)
+	}
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	requirementID := added.Annotation.ID
+
+	if code, _, errOut := run(t, "", "annotate", "add",
+		"--kind", "feature", "--title", "孤立功能", "--body", "没有父注释", "--json"); code != 1 ||
+		!strings.Contains(errOut, "必须指定 --parent") {
+		t.Fatalf("feature without parent unexpected: %d %q", code, errOut)
+	}
+	if code, _, errOut := run(t, "", "annotate", "add",
+		"--kind", "note", "--title", "错层业务", "--body", "不能放在功能下面", "--parent", requirementID, "--json"); code != 0 {
+		t.Fatalf("note add failed: %d %q", code, errOut)
+	}
+
+	code, out, errOut = run(t, "", "annotate", "add",
+		"--kind", "feature", "--title", "校验订单金额", "--body", "金额不大于零时返回失败。",
+		"--parent", requirementID, "--json")
+	if code != 0 {
+		t.Fatalf("feature add failed: %s", errOut)
+	}
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	featureID := added.Annotation.ID
+
+	if code, _, errOut := run(t, "", "annotate", "add",
+		"--kind", "note", "--title", "反向层级", "--body", "业务注释不能挂在功能下面",
+		"--parent", featureID, "--json"); code != 1 ||
+		!strings.Contains(errOut, "不能挂在功能说明") {
+		t.Fatalf("business under feature unexpected: %d %q", code, errOut)
+	}
+
+	code, out, errOut = run(t, "", "record", "--feature", featureID,
+		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
 	if code != 0 || errOut != "" {
 		t.Fatalf("record failed: %d %s %s", code, out, errOut)
 	}
@@ -157,13 +185,20 @@ func TestCLIRecordAndListCodeLinks(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &recorded); err != nil {
 		t.Fatal(err)
 	}
-	if !recorded.OK || len(recorded.Bindings) != 1 || recorded.Bindings[0].Path != "main.go" ||
-		recorded.Bindings[0].AnnotationID != id {
+	if !recorded.OK || !recorded.Created || recorded.Snippet == nil ||
+		recorded.Snippet.FilePath != "src/order.go" || recorded.Snippet.Language != "go" ||
+		recorded.Snippet.StartLine != 3 || recorded.Snippet.EndLine != 5 ||
+		!strings.Contains(recorded.Snippet.CodeText, "func validate") ||
+		!strings.Contains(recorded.Snippet.CodeText, "amount > 0") ||
+		len(recorded.AddedFeatures) != 1 || recorded.AddedFeatures[0].AnnotationID != featureID {
 		t.Fatalf("unexpected record result: %#v", recorded)
 	}
+	snippetID := recorded.Snippet.ID
+
 	code, out, errOut = run(t, "", "annotate", "list")
-	if code != 0 || !strings.Contains(out, "代码关系 1 条") ||
-		!strings.Contains(out, "↳ main.go @ ") || !strings.Contains(out, "（implements") {
+	if code != 0 || !strings.Contains(out, "代码片段 1 个") ||
+		!strings.Contains(out, "↳ src/order.go:3-5（go，implements，采集 ") ||
+		!strings.Contains(out, "（创建 ") {
 		t.Fatalf("list links missing: %d %q %q", code, out, errOut)
 	}
 	code, out, errOut = run(t, "", "annotate", "list", "--json")
@@ -174,11 +209,64 @@ func TestCLIRecordAndListCodeLinks(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Annotations) != 1 || len(listed.Bindings) != 1 || listed.Bindings[0].Path != "main.go" {
+	if len(listed.Annotations) != 4 || len(listed.Snippets) != 1 ||
+		listed.Snippets[0].FilePath != "src/order.go" ||
+		listed.Snippets[0].ID != snippetID ||
+		len(listed.Snippets[0].Features) != 1 ||
+		listed.Snippets[0].Features[0].AnnotationID != featureID {
 		t.Fatalf("unexpected list JSON: %#v", listed)
 	}
-	if code, out, errOut := run(t, "", "record", "--annotation", id, "--file", "missing.go"); code != 1 ||
-		!strings.Contains(errOut, "不是 Git 已跟踪文件") {
-		t.Fatalf("missing file unexpected: %d %q %q", code, out, errOut)
+
+	code, out, errOut = run(t, "", "record", "--feature", featureID,
+		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
+	if code != 0 {
+		t.Fatalf("repeat record failed: %s", errOut)
+	}
+	recorded = recordResult{}
+	if err := json.Unmarshal([]byte(out), &recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded.Created || recorded.Snippet == nil || recorded.Snippet.ID != snippetID ||
+		len(recorded.AddedFeatures) != 0 || recorded.Skipped != 1 {
+		t.Fatalf("repeat record should reuse snippet and skip link: %#v", recorded)
+	}
+
+	code, out, errOut = run(t, "", "annotate", "add",
+		"--kind", "feature", "--title", "拒绝无效金额", "--body", "说明同一段代码的另一项功能。",
+		"--parent", requirementID, "--json")
+	if code != 0 {
+		t.Fatalf("second feature add failed: %s", errOut)
+	}
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = run(t, "", "record", "--feature", added.Annotation.ID,
+		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
+	if code != 0 {
+		t.Fatalf("record second feature failed: %s", errOut)
+	}
+	recorded = recordResult{}
+	if err := json.Unmarshal([]byte(out), &recorded); err != nil {
+		t.Fatal(err)
+	}
+	if recorded.Created || recorded.Snippet == nil || recorded.Snippet.ID != snippetID ||
+		len(recorded.Snippet.Features) != 2 || len(recorded.AddedFeatures) != 1 {
+		t.Fatalf("adding a second feature should reuse the same snippet: %#v", recorded)
+	}
+
+	if code, _, errOut := run(t, "", "record", "--feature", requirementID,
+		"--file", "src/order.go", "--start", "3", "--end", "5"); code != 1 ||
+		!strings.Contains(errOut, "kind=feature") {
+		t.Fatalf("business annotation record unexpected: %d %q", code, errOut)
+	}
+	if code, _, errOut := run(t, "", "record", "--feature", featureID,
+		"--file", "missing.go", "--start", "1", "--end", "1"); code != 1 ||
+		!strings.Contains(errOut, "文件不存在") {
+		t.Fatalf("missing file unexpected: %d %q", code, errOut)
+	}
+	if code, _, errOut := run(t, "", "record", "--feature", featureID,
+		"--file", "src/order.go", "--start", "1", "--end", "99"); code != 1 ||
+		!strings.Contains(errOut, "行范围超出文件") {
+		t.Fatalf("out of range unexpected: %d %q", code, errOut)
 	}
 }

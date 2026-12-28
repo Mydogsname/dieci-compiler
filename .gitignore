@@ -6,5 +6,5 @@
 # Local annotation store lock/temp files; annotations.json itself should be kept
 .dieci/annotations.lock
 .dieci/annotations-*.tmp
-.dieci/bindings.lock
-.dieci/bindings-*.tmp
+.dieci/snippets.lock
+.dieci/snippets-*.tmp

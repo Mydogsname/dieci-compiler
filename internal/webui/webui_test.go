@@ -5,11 +5,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
-	"github.com/Mydogsname/dieci-compiler/internal/bindings"
+	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
 
 func TestValidateListenAddr(t *testing.T) {
@@ -36,18 +38,27 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	requirement, err := annotations.Add(root, annotations.AddInput{
-		Kind: "requirement", Title: "查看代码关系", Statement: "显示注释对应的 Git 文件。", ParentID: goal.ID,
+		Kind: "requirement", Title: "查看代码关系", Statement: "显示注释对应的代码片段。", ParentID: goal.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := 33
-	if _, _, err := bindings.AddMany(root, []bindings.Input{{
-		AnnotationID: requirement.ID, CommitSHA: strings.Repeat("a", 40),
-		Path: "src/order.go", Relation: "implements",
-		ContentSHA256: strings.Repeat("b", 64), ByteLen: 1234,
-		LineCount: &lines,
-	}}); err != nil {
+	feature, err := annotations.Add(root, annotations.AddInput{
+		Kind: "feature", Title: "校验金额", Statement: "金额不大于零时拒绝订单。", ParentID: requirement.ID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "src", "order.go"), []byte("if amount <= 0 {\n    return error\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snippets.Record(root, snippets.Input{
+		FeatureIDs: []string{feature.ID}, FilePath: "src/order.go",
+		StartLine: 1, EndLine: 2, Relation: "implements",
+	}); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(Handler(root))
@@ -60,7 +71,10 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	html, _ := io.ReadAll(response.Body)
 	response.Body.Close()
 	if response.StatusCode != 200 || !strings.Contains(string(html), "dieci 注释") ||
-		!strings.Contains(string(html), "只读浏览") {
+		!strings.Contains(string(html), "只读浏览") ||
+		!strings.Contains(string(html), "关系图") ||
+		!strings.Contains(string(html), "graphLayout") ||
+		strings.Contains(string(html), "commitSha") {
 		t.Fatalf("unexpected page: %d %s", response.StatusCode, html[:min(len(html), 200)])
 	}
 
@@ -76,8 +90,11 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	if response.StatusCode != 200 || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("unexpected API response: %d %s", response.StatusCode, response.Header.Get("Cache-Control"))
 	}
-	if len(data.Annotations) != 2 || len(data.Bindings) != 1 ||
-		data.Bindings[0].Path != "src/order.go" || data.Bindings[0].AnnotationID != requirement.ID {
+	if len(data.Annotations) != 3 || len(data.Snippets) != 1 ||
+		data.Snippets[0].FilePath != "src/order.go" ||
+		len(data.Snippets[0].Features) != 1 ||
+		data.Snippets[0].Features[0].AnnotationID != feature.ID ||
+		!strings.Contains(data.Snippets[0].CodeText, "amount <= 0") {
 		t.Fatalf("unexpected API data: %#v", data)
 	}
 
