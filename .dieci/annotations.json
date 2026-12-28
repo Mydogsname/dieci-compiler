@@ -2,63 +2,103 @@
   "schemaVersion": 1,
   "annotations": [
     {
-      "id": "ann-3e8d05b6361d",
+      "id": "ann-cae8245de7f0",
       "kind": "goal",
-      "title": "dieci：注释与代码关系收集",
-      "statement": "提供 Go CLI，让 AI 写结构化注释、记录与 Git 代码文件的关系，并让人类通过只读界面查看。",
+      "title": "让 AI 先说明白，再改代码",
+      "statement": "AI 改代码之前，先把要做的事、原因和限制写成结构化的中文注释。代码进入 Git 后，再把这些注释和对应的代码文件关联起来。这样人和 AI 都能知道：这段代码是为了什么而写的。",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:39.5076361Z",
-      "updatedAt": "2026-12-28T11:00:39.5076361Z"
+      "createdAt": "2026-12-28T11:05:10.7495414Z",
+      "updatedAt": "2026-12-28T11:05:10.7495414Z"
     },
     {
-      "id": "ann-221038588d8a",
+      "id": "ann-dd6a8eed5cc7",
       "kind": "module",
-      "title": "注释存储",
-      "statement": "注释写入 .dieci/annotations.json，支持类型、父子层级、文件锁、原子写入、损坏保护和树形显示。",
-      "parentId": "ann-3e8d05b6361d",
+      "title": "注释按层级组织",
+      "statement": "注释不是一堆零散的话。先写总目标，再在下面写模块、需求、约束、验收条件，从粗到细，读的人可以顺着层级理解。",
+      "parentId": "ann-cae8245de7f0",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:39.7599669Z",
-      "updatedAt": "2026-12-28T11:00:39.7599669Z"
+      "createdAt": "2026-12-28T11:05:10.9910586Z",
+      "updatedAt": "2026-12-28T11:05:10.9910586Z"
     },
     {
-      "id": "ann-92c4e25d58ff",
+      "id": "ann-646d89f36574",
+      "kind": "requirement",
+      "title": "一条注释要写清什么",
+      "statement": "每条注释都要有：类型（这是目标、需求还是限制）、标题和正文。标题让人一眼认出主题；正文用完整句子说明要做什么、为什么这样做。",
+      "parentId": "ann-dd6a8eed5cc7",
+      "status": "active",
+      "createdAt": "2026-12-28T11:05:11.0695028Z",
+      "updatedAt": "2026-12-28T11:05:11.0695028Z"
+    },
+    {
+      "id": "ann-0eb46c8acd1d",
       "kind": "module",
-      "title": "代码关系",
-      "statement": "record 从 Git HEAD 收集已跟踪且无未提交改动的文件，记录 commit、路径、关系类型、内容 SHA-256、字节数、行数和二进制标记到 .dieci/bindings.json。",
-      "parentId": "ann-3e8d05b6361d",
+      "title": "写完立即安全保存",
+      "statement": "新增一条注释就保存到 .dieci/annotations.json。保存时会先检查内容是否完整，再写临时文件并原子替换，写完重新读取确认。即使多个 AI 同时写，也不会把已有注释覆盖掉。",
+      "parentId": "ann-cae8245de7f0",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:39.8315018Z",
-      "updatedAt": "2026-12-28T11:00:39.8315018Z"
+      "createdAt": "2026-12-28T11:05:11.1500908Z",
+      "updatedAt": "2026-12-28T11:05:11.1500908Z"
     },
     {
-      "id": "ann-e15af1ebe5d1",
+      "id": "ann-a99bdb21e4c8",
       "kind": "module",
-      "title": "只读查看界面",
-      "statement": "dieci ui 启动仅绑定回环地址的只读页面，显示注释树、正文、代码关系、统计与搜索。",
-      "parentId": "ann-3e8d05b6361d",
+      "title": "把注释和代码文件对应起来",
+      "statement": "代码本身保存在 Git 里，这里不复制一份。运行 record 后，每条关系会记录：这条注释对应哪次提交、哪个文件，以及这个文件当时占多大、有多少行、内容指纹是什么。",
+      "parentId": "ann-cae8245de7f0",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:39.9050662Z",
-      "updatedAt": "2026-12-28T11:00:39.9050662Z"
+      "createdAt": "2026-12-28T11:05:11.2526162Z",
+      "updatedAt": "2026-12-28T11:05:11.2526162Z"
     },
     {
-      "id": "ann-ab2f0e9eb9aa",
+      "id": "ann-f5f83ea6c15b",
+      "kind": "requirement",
+      "title": "只登记已经定稿的代码",
+      "statement": "只有已经提交到 Git、而且提交后又没有改动的文件才能建立关系。这样记录指向的是确定的代码版本，不会对着一份还没写完的文件下结论。",
+      "parentId": "ann-a99bdb21e4c8",
+      "status": "active",
+      "createdAt": "2026-12-28T11:05:11.3435525Z",
+      "updatedAt": "2026-12-28T11:05:11.3435525Z"
+    },
+    {
+      "id": "ann-92ba9c72393d",
       "kind": "module",
-      "title": "CLI 入口",
-      "statement": "dieci 命令解析 init、annotate add/list、record、ui、version，并输出人读文本或 JSON。",
-      "parentId": "ann-3e8d05b6361d",
+      "title": "人可以直接打开页面看",
+      "statement": "运行 dieci ui 后，在本机浏览器打开页面。左边点注释，右边就能读到完整说明，以及它对应的代码文件、提交和关系。这个页面只读，不会修改注释或代码，也不会开到外网。",
+      "parentId": "ann-cae8245de7f0",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:39.9785106Z",
-      "updatedAt": "2026-12-28T11:00:39.9785106Z"
+      "createdAt": "2026-12-28T11:05:11.443998Z",
+      "updatedAt": "2026-12-28T11:05:11.443998Z"
     },
     {
-      "id": "ann-335547eec12b",
+      "id": "ann-b345c64e2afc",
+      "kind": "module",
+      "title": "所有写入都从命令行走",
+      "statement": "写注释、收集代码文件、查看结果都使用 dieci 命令。命令既输出适合人看的中文，也提供 JSON 给 AI 和后续工具读取。第一版没有自动提交拦截，也没有审批。",
+      "parentId": "ann-cae8245de7f0",
+      "status": "active",
+      "createdAt": "2026-12-28T11:05:11.5333932Z",
+      "updatedAt": "2026-12-28T11:05:11.5333932Z"
+    },
+    {
+      "id": "ann-7114037ed491",
       "kind": "acceptance",
-      "title": "自动化验证",
-      "statement": "go test ./... 与 go vet ./... 覆盖并发、损坏保护、Git 收集、CLI、只读界面与数据约束。",
-      "parentId": "ann-3e8d05b6361d",
+      "title": "目前已经做到",
+      "statement": "能可靠保存注释；能把注释对应到 Git 中的文件；人可以在本地页面查看；测试覆盖了并发写入不丢数据、损坏文件不覆盖、只收集已提交且未改动的文件，以及页面只读和仅本机可访问。",
+      "parentId": "ann-cae8245de7f0",
       "status": "active",
-      "createdAt": "2026-12-28T11:00:40.0805767Z",
-      "updatedAt": "2026-12-28T11:00:40.0805767Z"
+      "createdAt": "2026-12-28T11:05:11.6149595Z",
+      "updatedAt": "2026-12-28T11:05:11.6149595Z"
+    },
+    {
+      "id": "ann-0e3417efa215",
+      "kind": "note",
+      "title": "现在还没有做什么",
+      "statement": "还没有在提交时自动检查注释，也没有强制执行；还没有精确到函数或行的对应；还不能修改或删除旧注释；还没有审批流程。这些留到后续版本。",
+      "parentId": "ann-cae8245de7f0",
+      "status": "active",
+      "createdAt": "2026-12-28T11:05:11.693476Z",
+      "updatedAt": "2026-12-28T11:05:11.693476Z"
     }
   ]
 }
