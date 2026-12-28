@@ -31,20 +31,8 @@ func TestValidateListenAddr(t *testing.T) {
 
 func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	root := t.TempDir()
-	goal, err := annotations.Add(root, annotations.AddInput{
-		Kind: "goal", Title: "目标", Statement: "人的只读查看界面。",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	requirement, err := annotations.Add(root, annotations.AddInput{
-		Kind: "requirement", Title: "查看代码关系", Statement: "显示注释对应的代码片段。", ParentID: goal.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	feature, err := annotations.Add(root, annotations.AddInput{
-		Kind: "feature", Title: "校验金额", Statement: "金额不大于零时拒绝订单。", ParentID: requirement.ID,
+	logic, err := annotations.Add(root, annotations.AddInput{
+		Title: "校验金额", Statement: "金额不大于零时返回 false，否则返回 true。",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +44,7 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := snippets.Record(root, snippets.Input{
-		FeatureIDs: []string{feature.ID}, FilePath: "src/order.go",
+		LogicIDs: []string{logic.ID}, FilePath: "src/order.go",
 		StartLine: 1, EndLine: 2, Relation: "implements",
 	}); err != nil {
 		t.Fatal(err)
@@ -70,11 +58,13 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	}
 	html, _ := io.ReadAll(response.Body)
 	response.Body.Close()
-	if response.StatusCode != 200 || !strings.Contains(string(html), "dieci 注释") ||
+	if response.StatusCode != 200 || !strings.Contains(string(html), "dieci 代码逻辑") ||
 		!strings.Contains(string(html), "只读浏览") ||
 		!strings.Contains(string(html), "关系图") ||
 		!strings.Contains(string(html), "graphLayout") ||
-		strings.Contains(string(html), "commitSha") {
+		strings.Contains(string(html), "commitSha") ||
+		strings.Contains(string(html), "业务注释") ||
+		strings.Contains(string(html), "功能说明") {
 		t.Fatalf("unexpected page: %d %s", response.StatusCode, html[:min(len(html), 200)])
 	}
 
@@ -90,10 +80,10 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	if response.StatusCode != 200 || response.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("unexpected API response: %d %s", response.StatusCode, response.Header.Get("Cache-Control"))
 	}
-	if len(data.Annotations) != 3 || len(data.Snippets) != 1 ||
+	if len(data.Annotations) != 1 || len(data.Snippets) != 1 ||
 		data.Snippets[0].FilePath != "src/order.go" ||
-		len(data.Snippets[0].Features) != 1 ||
-		data.Snippets[0].Features[0].AnnotationID != feature.ID ||
+		len(data.Snippets[0].Logics) != 1 ||
+		data.Snippets[0].Logics[0].LogicID != logic.ID ||
 		!strings.Contains(data.Snippets[0].CodeText, "amount <= 0") {
 		t.Fatalf("unexpected API data: %#v", data)
 	}

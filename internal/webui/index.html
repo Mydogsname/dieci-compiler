@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dieci · 注释浏览</title>
+  <title>dieci · 代码逻辑</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -54,7 +54,6 @@
     }
     h1 { margin: 0; font-size: 20px; font-weight: 650; }
     .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-    .stats { display: flex; flex-wrap: wrap; gap: 8px; }
     .header-right { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .view-tabs {
       display: inline-flex;
@@ -80,6 +79,7 @@
       font-weight: 600;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; }
     .stat {
       background: var(--panel-2);
       border: 1px solid var(--line);
@@ -91,7 +91,7 @@
     .stat b { color: var(--text); font-weight: 650; }
     .layout {
       display: grid;
-      grid-template-columns: minmax(280px, 390px) minmax(0, 1fr);
+      grid-template-columns: minmax(300px, 410px) minmax(0, 1fr);
       height: calc(100vh - 75px);
     }
     aside {
@@ -113,39 +113,40 @@
       outline: none;
     }
     input[type="search"]:focus { border-color: var(--accent); }
-    #tree { overflow: auto; padding: 8px 8px 24px; flex: 1; }
-    .node-children { margin-left: 13px; padding-left: 8px; border-left: 1px solid var(--line); }
-    .node-row {
+    #logicList { overflow: auto; padding: 8px 8px 24px; flex: 1; }
+    .logic-row {
       display: flex;
-      align-items: flex-start;
-      gap: 7px;
+      flex-direction: column;
+      gap: 2px;
       width: 100%;
       border: 0;
-      border-radius: 7px;
+      border-radius: 8px;
       background: transparent;
       color: var(--text);
-      padding: 7px 8px;
+      padding: 9px 10px;
       text-align: left;
       cursor: pointer;
       font: inherit;
     }
-    .node-row:hover { background: var(--panel-2); }
-    .node-row.selected { background: var(--accent-soft); }
-    .kind {
-      display: inline-block;
-      flex: none;
-      border-radius: 5px;
-      padding: 1px 6px;
-      font-size: 11px;
-      line-height: 18px;
-      font-weight: 600;
-      background: var(--panel-2);
+    .logic-row:hover { background: var(--panel-2); }
+    .logic-row.selected { background: var(--accent-soft); }
+    .logic-title { font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+    .logic-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 9px;
       color: var(--muted);
+      font-size: 11px;
     }
-    .node-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .node-id { display: block; color: var(--muted); font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+    .logic-location {
+      color: var(--muted);
+      font: 11px/1.45 ui-monospace, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .badge {
-      flex: none;
       border-radius: 999px;
       background: var(--accent-soft);
       color: var(--accent);
@@ -155,13 +156,24 @@
     }
     main { overflow: auto; padding: 26px clamp(20px, 4vw, 52px) 60px; min-width: 0; }
     .empty {
-      max-width: 620px;
+      max-width: 660px;
       color: var(--muted);
       padding-top: 12vh;
     }
     .empty h2 { color: var(--text); margin-bottom: 8px; }
     .detail-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .detail-header h2 { margin: 0; font-size: 24px; line-height: 1.35; }
+    .kind {
+      display: inline-block;
+      flex: none;
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 11px;
+      line-height: 19px;
+      font-weight: 600;
+      background: var(--panel-2);
+      color: var(--muted);
+    }
     .meta {
       display: flex;
       flex-wrap: wrap;
@@ -230,6 +242,14 @@
       overflow-wrap: anywhere;
     }
     .hash { font-family: ui-monospace, Consolas, monospace; }
+    .readonly {
+      color: var(--muted);
+      font-size: 12px;
+      border-left: 2px solid var(--line);
+      padding-left: 9px;
+      margin-top: 30px;
+    }
+    .error { color: var(--danger); }
     .layout.graph { grid-template-columns: minmax(0, 1fr); }
     .layout.graph aside { display: none; }
     .layout.graph main { padding-top: 20px; }
@@ -240,15 +260,14 @@
       border: 1px solid var(--line);
       border-radius: var(--radius);
     }
-    .graph-canvas { position: relative; min-width: 1020px; }
+    .graph-canvas { position: relative; min-width: 1160px; }
     .graph-lines { position: absolute; inset: 0; pointer-events: none; }
-    .graph-edge { fill: none; stroke: var(--line); stroke-width: 1.7; }
-    .graph-edge.code { stroke: var(--ok); opacity: 0.55; }
+    .graph-edge { fill: none; stroke: var(--ok); stroke-width: 1.7; opacity: 0.58; }
     .graph-edge-label-bg { fill: var(--panel); stroke: var(--line); }
     .graph-edge-label { fill: var(--muted); font-size: 10px; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
     .graph-column-title {
       position: absolute;
-      top: 15px;
+      top: 16px;
       color: var(--muted);
       font-size: 12px;
       font-weight: 650;
@@ -273,7 +292,7 @@
       box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
     }
     .graph-node:hover, .graph-node.selected { border-color: var(--accent); }
-    .graph-node.feature-node { background: var(--accent-soft); }
+    .graph-node.logic-node { background: var(--accent-soft); border-left-color: var(--accent); }
     .graph-node.snippet-node { border-left-color: var(--ok); }
     .graph-node-kind { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
     .graph-node-title {
@@ -304,14 +323,6 @@
     }
     .graph-legend { color: var(--muted); font-size: 11px; margin-top: 8px; }
     #graph-detail { margin-top: 18px; }
-    .readonly {
-      color: var(--muted);
-      font-size: 12px;
-      border-left: 2px solid var(--line);
-      padding-left: 9px;
-      margin-top: 30px;
-    }
-    .error { color: var(--danger); }
     @media (max-width: 760px) {
       .layout { grid-template-columns: 1fr; height: auto; }
       aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
@@ -322,12 +333,12 @@
 <body>
 <header>
   <div>
-    <h1>dieci 注释</h1>
-    <div class="sub">只读浏览 · 业务注释与功能说明来自 annotations.json，代码片段来自 snippets.json</div>
+    <h1>dieci 代码逻辑</h1>
+    <div class="sub">只读浏览 · 代码逻辑描述来自 annotations.json，真实代码片段来自 snippets.json</div>
   </div>
   <div class="header-right">
     <div class="view-tabs" id="viewTabs">
-      <button type="button" data-view="tree" class="active">注释树</button>
+      <button type="button" data-view="detail" class="active">代码逻辑</button>
       <button type="button" data-view="graph">关系图</button>
     </div>
     <div class="stats" id="stats"></div>
@@ -336,17 +347,13 @@
 <div class="layout" id="layout">
   <aside>
     <div class="search-box">
-      <input id="search" type="search" placeholder="搜索注释、功能说明、代码文字或文件路径……" autocomplete="off">
+      <input id="search" type="search" placeholder="搜索代码逻辑、代码原文、文件路径……" autocomplete="off">
     </div>
-    <div id="tree"></div>
+    <div id="logicList"></div>
   </aside>
   <main id="detail"></main>
 </div>
 <script>
-const KIND = {
-  goal: '目标', module: '模块', requirement: '需求', constraint: '约束',
-  scenario: '场景', acceptance: '验收', decision: '决策', note: '说明', feature: '功能'
-};
 const STATUS = { draft: '草稿', active: '生效', done: '完成', obsolete: '已废弃' };
 const RELATION = {
   implements: 'implements · 实现', supports: 'supports · 支持',
@@ -355,28 +362,22 @@ const RELATION = {
 const RELATION_SHORT = {
   implements: '实现', supports: '支持', tests: '测试', references: '参考'
 };
-const KIND_COLOR = {
-  goal: '#7c3aed', module: '#0e7490', requirement: '#2457d6', constraint: '#b45309',
-  scenario: '#0d9488', acceptance: '#16a34a', decision: '#4338ca', note: '#64748b',
-  feature: '#2457d6'
-};
-const state = { data: null, selected: null, query: '', view: 'tree', graphSnippet: null };
+const state = { data: null, selected: null, query: '', view: 'detail', graphSnippet: null };
 const el = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[ch]));
-const byTime = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id);
 const fmtTime = value => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('zh-CN');
 };
 
-function snippetsByFeature() {
+function linksByLogic() {
   const map = new Map();
   for (const snippet of state.data.snippets) {
-    for (const link of snippet.features || []) {
-      if (!map.has(link.annotationId)) map.set(link.annotationId, []);
-      map.get(link.annotationId).push({
+    for (const link of snippet.logics || []) {
+      if (!map.has(link.logicId)) map.set(link.logicId, []);
+      map.get(link.logicId).push({
         snippet,
         relation: link.relation,
         linkCreatedAt: link.createdAt
@@ -393,70 +394,134 @@ function snippetsByFeature() {
   return map;
 }
 
-function filteredVisible() {
-  const annotations = state.data.annotations;
+function orderedLogics() {
+  const links = linksByLogic();
+  const firstLocation = id => (links.get(id) || [])[0];
+  return state.data.logics.slice().sort((a, b) => {
+    const al = firstLocation(a.id);
+    const bl = firstLocation(b.id);
+    const aFile = al ? al.snippet.filePath : '\uffff';
+    const bFile = bl ? bl.snippet.filePath : '\uffff';
+    return aFile.localeCompare(bFile) ||
+      (al ? al.snippet.startLine : Number.MAX_SAFE_INTEGER) -
+      (bl ? bl.snippet.startLine : Number.MAX_SAFE_INTEGER) ||
+      a.title.localeCompare(b.title) ||
+      a.id.localeCompare(b.id);
+  });
+}
+
+function filteredLogics() {
   const query = state.query.trim().toLowerCase();
-  if (!query) return new Set(annotations.map(item => item.id));
+  if (!query) return new Set(state.data.logics.map(item => item.id));
   const matches = new Set();
-  const byId = new Map(annotations.map(item => [item.id, item]));
-  for (const annotation of annotations) {
-    const text = [annotation.id, annotation.title, annotation.statement, KIND[annotation.kind],
-      annotation.status, STATUS[annotation.status] || '']
-      .join('\n').toLowerCase();
-    if (text.includes(query)) matches.add(annotation.id);
+  for (const logic of state.data.logics) {
+    const text = [logic.id, logic.title, logic.statement, '代码逻辑',
+      logic.status, STATUS[logic.status] || ''].join('\n').toLowerCase();
+    if (text.includes(query)) matches.add(logic.id);
   }
   for (const snippet of state.data.snippets) {
-    const linkText = (snippet.features || []).map(link =>
-      [link.annotationId, link.relation, RELATION[link.relation]].join(' ')).join('\n');
+    const linkText = (snippet.logics || []).map(link =>
+      [link.logicId, link.relation, RELATION[link.relation]].join(' ')).join('\n');
     const text = [snippet.id, snippet.filePath, snippet.language, snippet.codeText, linkText]
       .join('\n').toLowerCase();
     if (text.includes(query)) {
-      for (const link of snippet.features || []) matches.add(link.annotationId);
+      for (const link of snippet.logics || []) matches.add(link.logicId);
     }
   }
-  const visible = new Set();
-  for (const id of matches) {
-    let cursor = byId.get(id);
-    while (cursor && !visible.has(cursor.id)) {
-      visible.add(cursor.id);
-      cursor = cursor.parentId ? byId.get(cursor.parentId) : null;
-    }
-  }
-  return visible;
+  return matches;
 }
 
-function allInTreeOrder() {
-  const annotations = state.data.annotations;
-  const ids = new Set(annotations.map(item => item.id));
-  const children = new Map();
-  const roots = [];
-  for (const annotation of annotations.slice().sort(byTime)) {
-    if (annotation.parentId && ids.has(annotation.parentId) && annotation.parentId !== annotation.id) {
-      if (!children.has(annotation.parentId)) children.set(annotation.parentId, []);
-      children.get(annotation.parentId).push(annotation);
-    } else {
-      roots.push(annotation);
-    }
-  }
-  const ordered = [];
-  const visited = new Set();
-  const visit = annotation => {
-    if (visited.has(annotation.id)) return;
-    visited.add(annotation.id);
-    ordered.push(annotation);
-    for (const child of children.get(annotation.id) || []) visit(child);
-  };
-  for (const root of roots) visit(root);
-  for (const annotation of annotations) visit(annotation);
-  return ordered;
+function renderStats() {
+  const links = linksByLogic();
+  const total = state.data.logics.length;
+  const linked = state.data.logics.filter(item => links.has(item.id)).length;
+  el('stats').innerHTML = [
+    `<span class="stat">代码逻辑 <b>${total}</b></span>`,
+    `<span class="stat">有代码片段 <b>${linked}</b></span>`,
+    `<span class="stat">未关联代码片段 <b>${total - linked}</b></span>`,
+    `<span class="stat">代码片段 <b>${state.data.snippets.length}</b></span>`
+  ].join('');
 }
 
-function nearestBusinessAnnotation(feature, byId) {
-  let cursor = feature.parentId ? byId.get(feature.parentId) : null;
-  while (cursor && cursor.kind === 'feature') {
-    cursor = cursor.parentId ? byId.get(cursor.parentId) : null;
+function renderList() {
+  const links = linksByLogic();
+  const visible = filteredLogics();
+  const ordered = orderedLogics().filter(item => visible.has(item.id));
+  if (!visible.size) {
+    state.selected = null;
+  } else if (!state.selected || !visible.has(state.selected)) {
+    state.selected = ordered[0]?.id || null;
   }
-  return cursor || null;
+  if (!ordered.length) {
+    el('logicList').innerHTML = '<div class="empty" style="padding:24px 14px;color:var(--muted)">没有匹配的代码逻辑。</div>';
+  } else {
+    el('logicList').innerHTML = ordered.map(logic => {
+      const items = links.get(logic.id) || [];
+      const first = items[0];
+      const location = first
+        ? `${first.snippet.filePath}:${first.snippet.startLine}-${first.snippet.endLine}${items.length > 1 ? ' 等' : ''}`
+        : '未关联代码片段';
+      const selected = logic.id === state.selected ? ' selected' : '';
+      return `<button type="button" class="logic-row${selected}" data-id="${esc(logic.id)}">
+        <span class="logic-title">${esc(logic.title)}</span>
+        <span class="logic-meta">
+          <span class="mono">${esc(logic.id)}</span>
+          <span class="badge">${items.length}</span>
+        </span>
+        <span class="logic-location">${esc(location)}</span>
+      </button>`;
+    }).join('');
+  }
+  renderDetail();
+}
+
+function renderDetail() {
+  const byId = new Map(state.data.logics.map(item => [item.id, item]));
+  const current = state.selected ? byId.get(state.selected) : null;
+  if (!current) {
+    el('detail').innerHTML = `<div class="empty">
+      <h2>还没有可查看的代码逻辑</h2>
+      <p>先运行 <span class="mono">dieci init</span>，再用 <span class="mono">dieci annotate add --title ... --body ...</span> 写一条代码逻辑描述。</p>
+    </div>`;
+    return;
+  }
+  const items = linksByLogic().get(current.id) || [];
+  const snippetsHTML = items.length
+    ? items.map(item => {
+        const snippet = item.snippet;
+        return `<div class="code-card">
+          <div class="code-top">
+            <span class="path">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
+            <span class="relation">${esc(RELATION[item.relation] || item.relation)}</span>
+          </div>
+          <pre class="code-block">${esc(snippet.codeText)}</pre>
+          <div class="code-meta">
+            <span>语言 ${esc(snippet.language)}</span>
+            <span>采集 ${esc(fmtTime(snippet.capturedAt))}</span>
+            <span>关联 ${esc(fmtTime(item.linkCreatedAt))}</span>
+            <span title="${esc(snippet.codeHash)}">内容指纹 <span class="hash">${esc(snippet.codeHash.slice(0, 12))}…</span></span>
+          </div>
+          <div class="code-meta"><span class="hash">${esc(snippet.id)}</span></div>
+        </div>`;
+      }).join('')
+    : `<div class="empty" style="padding:0">
+        尚未关联代码片段。运行 <span class="mono">dieci record --logic ${esc(current.id)} --file &lt;file&gt; --start &lt;n&gt; --end &lt;m&gt;</span> 采集。
+      </div>`;
+  el('detail').innerHTML = `
+    <div class="detail-header">
+      <span class="kind">代码逻辑</span>
+      <h2>${esc(current.title)}</h2>
+    </div>
+    <div class="meta">
+      <span>ID <span class="mono">${esc(current.id)}</span></span>
+      <span>状态 ${esc(STATUS[current.status] || current.status)}</span>
+      <span>创建 ${esc(fmtTime(current.createdAt))}</span>
+      <span>更新 ${esc(fmtTime(current.updatedAt))}</span>
+    </div>
+    <div class="body">${esc(current.statement)}</div>
+    <div class="section"><h3>代码片段（${items.length}）</h3><div class="code-list">${snippetsHTML}</div></div>
+    <div class="readonly">只读界面：这里不修改代码逻辑，也不采集代码片段。写入请使用 dieci CLI。代码逻辑和代码片段之间的连线只表示已经建立关联，不代表语义核对已经完成。</div>
+  `;
 }
 
 function graphEdgeGeometry(from, to) {
@@ -464,7 +529,7 @@ function graphEdgeGeometry(from, to) {
   const y1 = from.y + from.height / 2;
   const x2 = to.x;
   const y2 = to.y + to.height / 2;
-  const bend = Math.max(26, (x2 - x1) * 0.45);
+  const bend = Math.max(32, (x2 - x1) * 0.45);
   return {
     d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
     labelX: (x1 + x2) / 2,
@@ -473,31 +538,27 @@ function graphEdgeGeometry(from, to) {
 }
 
 function graphLayout() {
-  const ordered = allInTreeOrder();
-  const byId = new Map(ordered.map(item => [item.id, item]));
-  const business = ordered.filter(item => item.kind !== 'feature');
-  const features = ordered.filter(item => item.kind === 'feature');
-  const featureIndex = new Map(features.map((item, index) => [item.id, index]));
+  const logics = orderedLogics();
+  const logicIndex = new Map(logics.map((item, index) => [item.id, index]));
   const snippets = state.data.snippets.filter(snippet =>
-    (snippet.features || []).some(link => featureIndex.has(link.annotationId)));
-  const firstFeatureIndex = snippet => {
+    (snippet.logics || []).some(link => logicIndex.has(link.logicId)));
+  const firstLogicIndex = snippet => {
     let best = Number.MAX_SAFE_INTEGER;
-    for (const link of snippet.features || []) {
-      const index = featureIndex.get(link.annotationId);
+    for (const link of snippet.logics || []) {
+      const index = logicIndex.get(link.logicId);
       if (index !== undefined && index < best) best = index;
     }
     return best;
   };
   snippets.sort((a, b) =>
-    firstFeatureIndex(a) - firstFeatureIndex(b) ||
+    firstLogicIndex(a) - firstLogicIndex(b) ||
     a.filePath.localeCompare(b.filePath) ||
     a.startLine - b.startLine ||
     a.id.localeCompare(b.id));
 
   const columns = {
-    business: { x: 26, width: 280, height: 62, gap: 16, title: '① 业务注释' },
-    feature: { x: 406, width: 300, height: 62, gap: 16, title: '② 功能说明' },
-    snippet: { x: 806, width: 390, height: 78, gap: 14, title: '③ 代码片段（真实原文）' }
+    logic: { x: 60, width: 420, height: 76, gap: 14, title: '① 代码逻辑' },
+    snippet: { x: 640, width: 460, height: 78, gap: 14, title: '② 代码片段（真实原文）' }
   };
   const top = 66;
   const positions = new Map();
@@ -507,33 +568,25 @@ function graphLayout() {
     let y = top;
     for (const item of items) {
       const position = { x: column.x, y, width: column.width, height: column.height };
-      positions.set(`${type === 'snippet' ? 'snippet' : 'annotation'}:${item.id}`, position);
+      positions.set(`${type}:${item.id}`, position);
       nodes.push({ type, item, position });
       y += column.height + column.gap;
     }
     bottom = Math.max(bottom, y);
   };
-  place(business, 'business', columns.business);
-  place(features, 'feature', columns.feature);
+  place(logics, 'logic', columns.logic);
   place(snippets, 'snippet', columns.snippet);
 
   const edges = [];
-  for (const feature of features) {
-    const ancestor = nearestBusinessAnnotation(feature, byId);
-    const from = ancestor ? positions.get(`annotation:${ancestor.id}`) : null;
-    const to = positions.get(`annotation:${feature.id}`);
-    if (from && to) edges.push({ from, to, label: '归属', code: false });
-  }
   for (const snippet of snippets) {
-    for (const link of snippet.features || []) {
-      const from = positions.get(`annotation:${link.annotationId}`);
+    for (const link of snippet.logics || []) {
+      const from = positions.get(`logic:${link.logicId}`);
       const to = positions.get(`snippet:${snippet.id}`);
       if (from && to) {
         edges.push({
           from,
           to,
-          label: RELATION_SHORT[link.relation] || link.relation,
-          code: true
+          label: RELATION_SHORT[link.relation] || link.relation
         });
       }
     }
@@ -542,7 +595,7 @@ function graphLayout() {
     nodes,
     edges,
     columns,
-    width: columns.snippet.x + columns.snippet.width + 26,
+    width: columns.snippet.x + columns.snippet.width + 60,
     height: bottom + 22
   };
 }
@@ -556,24 +609,19 @@ function graphNodeHTML(node) {
     const firstLine = String(snippet.codeText || '').split('\n')[0];
     return `<button type="button" class="graph-node snippet-node${selected}" style="${box}"
       data-graph-snippet="${esc(snippet.id)}" title="${esc(snippet.codeText)}">
-      <span class="graph-node-kind">代码片段 · ${(snippet.features || []).length} 个功能</span>
+      <span class="graph-node-kind">代码片段 · ${(snippet.logics || []).length} 个代码逻辑</span>
       <span class="graph-node-title mono">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
       <span class="graph-node-code">${esc(firstLine)}</span>
       <span class="graph-node-sub">${esc(snippet.language)} · 采集 ${esc(fmtTime(snippet.capturedAt))}</span>
     </button>`;
   }
-  const annotation = node.item;
-  const selected = state.selected === annotation.id ? ' selected' : '';
-  const layer = annotation.kind === 'feature'
-    ? '功能说明'
-    : `业务注释 · ${KIND[annotation.kind] || annotation.kind}`;
-  const color = KIND_COLOR[annotation.kind] || '#64748b';
-  return `<button type="button" class="graph-node ${annotation.kind === 'feature' ? 'feature-node' : 'business-node'}${selected}"
-    style="${box};border-left-color:${color}" data-graph-annotation="${esc(annotation.id)}"
-    title="${esc(annotation.title)}">
-    <span class="graph-node-kind">${esc(layer)}</span>
-    <span class="graph-node-title">${esc(annotation.title)}</span>
-    <span class="graph-node-sub">${esc(annotation.id)} · 创建 ${esc(fmtTime(annotation.createdAt))}</span>
+  const logic = node.item;
+  const selected = state.selected === logic.id ? ' selected' : '';
+  return `<button type="button" class="graph-node logic-node${selected}" style="${box}"
+    data-graph-logic="${esc(logic.id)}" title="${esc(logic.title)}">
+    <span class="graph-node-kind">代码逻辑</span>
+    <span class="graph-node-title">${esc(logic.title)}</span>
+    <span class="graph-node-sub">${esc(logic.id)} · 创建 ${esc(fmtTime(logic.createdAt))}</span>
   </button>`;
 }
 
@@ -581,11 +629,11 @@ function graphSnippetDetailHTML() {
   if (!state.graphSnippet) return '';
   const snippet = state.data.snippets.find(item => item.id === state.graphSnippet);
   if (!snippet) return '';
-  const byId = new Map(state.data.annotations.map(item => [item.id, item]));
-  const features = (snippet.features || []).map(link => {
-    const annotation = byId.get(link.annotationId);
-    if (!annotation) return '';
-    return `<button class="chip" data-graph-annotation="${esc(annotation.id)}">[${esc(KIND[annotation.kind] || annotation.kind)}] ${esc(annotation.title)} · ${esc(RELATION_SHORT[link.relation] || link.relation)}</button>`;
+  const byId = new Map(state.data.logics.map(item => [item.id, item]));
+  const logics = (snippet.logics || []).map(link => {
+    const logic = byId.get(link.logicId);
+    if (!logic) return '';
+    return `<button class="chip" data-graph-logic="${esc(logic.id)}">${esc(logic.title)} · ${esc(RELATION_SHORT[link.relation] || link.relation)}</button>`;
   }).join('');
   return `<div class="code-card">
     <div class="code-top">
@@ -595,18 +643,18 @@ function graphSnippetDetailHTML() {
     <pre class="code-block">${esc(snippet.codeText)}</pre>
     <div class="code-meta">
       <span>采集 ${esc(fmtTime(snippet.capturedAt))}</span>
-      <span title="${esc(snippet.codeHash)}">内容哈希 <span class="hash">${esc(snippet.codeHash.slice(0, 12))}…</span></span>
+      <span title="${esc(snippet.codeHash)}">内容指纹 <span class="hash">${esc(snippet.codeHash.slice(0, 12))}…</span></span>
       <span class="hash">${esc(snippet.id)}</span>
     </div>
-    <div class="section"><h3>这段代码关联的功能说明</h3>${features}</div>
+    <div class="section"><h3>这段代码关联的代码逻辑</h3>${logics}</div>
   </div>`;
 }
 
 function renderGraph() {
-  if (!state.data.annotations.length) {
+  if (!state.data.logics.length) {
     el('detail').innerHTML = `<div class="empty">
-      <h2>还没有可查看的注释</h2>
-      <p>先运行 <span class="mono">dieci init</span> 并写入业务注释、功能说明和代码片段。</p>
+      <h2>还没有可查看的代码逻辑</h2>
+      <p>先运行 <span class="mono">dieci init</span> 并写入代码逻辑描述和代码片段。</p>
     </div>`;
     return;
   }
@@ -617,13 +665,13 @@ function renderGraph() {
       ? `<rect class="graph-edge-label-bg" x="${geometry.labelX - 16}" y="${geometry.labelY - 9}" width="32" height="18" rx="5"></rect>
          <text class="graph-edge-label" x="${geometry.labelX}" y="${geometry.labelY + 3.5}" text-anchor="middle">${esc(edge.label)}</text>`
       : '';
-    return `<path class="graph-edge${edge.code ? ' code' : ''}" d="${geometry.d}"></path>${label}`;
+    return `<path class="graph-edge" d="${geometry.d}"></path>${label}`;
   }).join('');
   const headings = Object.values(layout.columns).map(column =>
     `<div class="graph-column-title" style="left:${column.x}px">${esc(column.title)}</div>`).join('');
   const nodes = layout.nodes.map(graphNodeHTML).join('');
   el('detail').innerHTML = `
-    <div class="graph-caption">从左到右：业务注释 → 功能说明 → 代码片段。点击注释节点打开详细说明，点击代码片段查看完整代码。每个功能说明归到最近的业务注释节点。</div>
+    <div class="graph-caption">从左到右：代码逻辑描述 → 代码片段。点击代码逻辑打开详细说明，点击代码片段查看完整代码。连线只表示已经建立关联，不代表语义核对已经完成。</div>
     <div class="graph-scroll">
       <div class="graph-canvas" style="width:${layout.width}px;height:${layout.height}px">
         <svg class="graph-lines" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" aria-hidden="true">${lines}</svg>
@@ -631,7 +679,7 @@ function renderGraph() {
         ${nodes}
       </div>
     </div>
-    <div class="graph-legend">连线文字表示“归属”（功能说明挂在业务注释下）或代码关系（实现、支持、测试、参考）。这里只展示结构和时间，不判断语义是否一致。</div>
+    <div class="graph-legend">连线文字表示代码逻辑与代码片段的关系：实现、支持、测试或参考。</div>
     <div id="graph-detail">${graphSnippetDetailHTML()}</div>
   `;
 }
@@ -649,7 +697,7 @@ function setView(view, syncHash = true) {
     renderGraph();
   } else {
     state.graphSnippet = null;
-    renderTree();
+    renderList();
   }
   if (syncHash) {
     const url = new URL(window.location.href);
@@ -658,157 +706,14 @@ function setView(view, syncHash = true) {
   }
 }
 
-function renderStats(links) {
-  const total = state.data.annotations.length;
-  const features = state.data.annotations.filter(item => item.kind === 'feature');
-  const linked = features.filter(item => links.has(item.id)).length;
-  el('stats').innerHTML = [
-    `<span class="stat">注释 <b>${total}</b></span>`,
-    `<span class="stat">功能说明 <b>${features.length}</b></span>`,
-    `<span class="stat">有代码片段 <b>${linked}</b></span>`,
-    `<span class="stat">未关联代码的功能 <b>${features.length - linked}</b></span>`,
-    `<span class="stat">代码片段 <b>${state.data.snippets.length}</b></span>`
-  ].join('');
-}
-
-function treeHTML(visible, links) {
-  const annotations = state.data.annotations.filter(item => visible.has(item.id));
-  if (!annotations.length) {
-    return '<div class="empty" style="padding:24px 14px;color:var(--muted)">没有匹配的注释。</div>';
-  }
-  const ids = new Set(annotations.map(item => item.id));
-  const children = new Map();
-  const roots = [];
-  for (const annotation of annotations.slice().sort(byTime)) {
-    if (annotation.parentId && ids.has(annotation.parentId) && annotation.parentId !== annotation.id) {
-      if (!children.has(annotation.parentId)) children.set(annotation.parentId, []);
-      children.get(annotation.parentId).push(annotation);
-    } else {
-      roots.push(annotation);
-    }
-  }
-  const renderNode = node => {
-    const codeCount = links.get(node.id)?.length || 0;
-    const selected = node.id === state.selected ? ' selected' : '';
-    const badge = codeCount ? `<span class="badge" title="${codeCount} 个代码片段">${codeCount}</span>` : '';
-    const kids = (children.get(node.id) || []).map(renderNode).join('');
-    return `<div class="node">
-      <button class="node-row${selected}" data-id="${esc(node.id)}">
-        <span class="kind">${esc(KIND[node.kind] || node.kind)}</span>
-        <span class="node-title">${esc(node.title)}<span class="node-id">${esc(node.id)}</span></span>
-        ${badge}
-      </button>
-      ${kids ? `<div class="node-children">${kids}</div>` : ''}
-    </div>`;
-  };
-  return roots.map(renderNode).join('');
-}
-
-function renderTree() {
-  const links = snippetsByFeature();
-  const visible = filteredVisible();
-  if (!visible.size) {
-    state.selected = null;
-  } else if (!state.selected || !visible.has(state.selected)) {
-    const annotations = state.data.annotations.filter(item => visible.has(item.id)).sort(byTime);
-    state.selected = annotations[0]?.id || null;
-  }
-  el('tree').innerHTML = treeHTML(visible, links);
-  renderDetail(links);
-}
-
-function renderDetail(links) {
-  const byId = new Map(state.data.annotations.map(item => [item.id, item]));
-  const current = state.selected ? byId.get(state.selected) : null;
-  if (!current) {
-    el('detail').innerHTML = `<div class="empty">
-      <h2>还没有可查看的注释</h2>
-      <p>先运行 <span class="mono">dieci init</span>，再用 <span class="mono">dieci annotate add</span> 写入注释。</p>
-    </div>`;
-    return;
-  }
-  const parent = current.parentId ? byId.get(current.parentId) : null;
-  const children = state.data.annotations.filter(item => item.parentId === current.id).sort(byTime);
-  const currentLinks = links.get(current.id) || [];
-  const parentHTML = parent
-    ? `<div class="section"><h3>上级</h3><button class="chip" data-jump="${esc(parent.id)}">[${esc(KIND[parent.kind] || parent.kind)}] ${esc(parent.title)}</button></div>`
-    : '';
-  const childrenHTML = children.length
-    ? `<div class="section"><h3>下级（${children.length}）</h3>${children.map(child =>
-        `<button class="chip" data-jump="${esc(child.id)}">[${esc(KIND[child.kind] || child.kind)}] ${esc(child.title)}</button>`
-      ).join('')}</div>`
-    : '';
-  let codeHTML;
-  if (current.kind === 'feature') {
-    codeHTML = currentLinks.length
-      ? `<div class="section"><h3>代码片段（${currentLinks.length}）</h3><div class="code-list">${currentLinks.map(item => {
-          const snippet = item.snippet;
-          return `<div class="code-card">
-            <div class="code-top">
-              <span class="path">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
-              <span class="relation">${esc(RELATION[item.relation] || item.relation)}</span>
-            </div>
-            <pre class="code-block">${esc(snippet.codeText)}</pre>
-            <div class="code-meta">
-              <span>语言 ${esc(snippet.language)}</span>
-              <span>采集 ${esc(fmtTime(snippet.capturedAt))}</span>
-              <span>关联 ${esc(fmtTime(item.linkCreatedAt))}</span>
-              <span title="${esc(snippet.codeHash)}">内容哈希 <span class="hash">${esc(snippet.codeHash.slice(0, 12))}…</span></span>
-            </div>
-            <div class="code-meta"><span class="hash">${esc(snippet.id)}</span></div>
-          </div>`;
-        }).join('')}</div></div>`
-      : `<div class="section"><h3>代码片段</h3><div class="empty" style="padding:0">
-          尚未关联代码片段。运行 <span class="mono">dieci record --feature ${esc(current.id)} --file &lt;file&gt; --start &lt;n&gt; --end &lt;m&gt;</span> 收集。
-        </div></div>`;
-  } else {
-    const featureChildren = children.filter(child => child.kind === 'feature');
-    let descendantFeatureCount = 0;
-    const pending = [current.id];
-    while (pending.length) {
-      const parentId = pending.pop();
-      for (const annotation of state.data.annotations) {
-        if (annotation.parentId !== parentId) continue;
-        if (annotation.kind === 'feature') descendantFeatureCount++;
-        pending.push(annotation.id);
-      }
-    }
-    codeHTML = `<div class="section"><h3>代码片段</h3><div class="empty" style="padding:0">
-      ${featureChildren.length
-        ? '代码片段挂在功能说明下，请打开下级的“功能”注释查看。'
-        : descendantFeatureCount
-          ? '代码片段挂在更深一层的功能说明下，请展开下级注释并打开“功能”注释查看。'
-          : '还没有功能说明。先添加一条 <span class="mono">kind=feature</span> 的子注释，再为它收集代码片段。'}
-    </div></div>`;
-  }
-  el('detail').innerHTML = `
-    <div class="detail-header">
-      <span class="kind">${esc(KIND[current.kind] || current.kind)}</span>
-      <h2>${esc(current.title)}</h2>
-    </div>
-    <div class="meta">
-      <span>ID <span class="mono">${esc(current.id)}</span></span>
-      <span>状态 ${esc(STATUS[current.status] || current.status)}</span>
-      <span>创建 ${esc(fmtTime(current.createdAt))}</span>
-      <span>更新 ${esc(fmtTime(current.updatedAt))}</span>
-    </div>
-    <div class="body">${esc(current.statement)}</div>
-    ${parentHTML}
-    ${childrenHTML}
-    ${codeHTML}
-    <div class="readonly">只读界面：这里不修改注释，也不收集代码片段。写入请使用 dieci CLI。注释和代码之间的连线只表示已经建立关联，不代表语义一致性已经确认。</div>
-  `;
-}
-
 async function boot() {
   try {
     const response = await fetch('/api/data', { cache: 'no-store' });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
-    state.data = { annotations: body.annotations || [], snippets: body.snippets || [] };
-    state.view = window.location.hash === '#graph' ? 'graph' : 'tree';
-    const links = snippetsByFeature();
-    renderStats(links);
+    state.data = { logics: body.annotations || [], snippets: body.snippets || [] };
+    state.view = window.location.hash === '#graph' ? 'graph' : 'detail';
+    renderStats();
     setView(state.view, false);
     el('viewTabs').addEventListener('click', event => {
       const button = event.target.closest('[data-view]');
@@ -818,28 +723,20 @@ async function boot() {
     el('search').addEventListener('input', event => {
       state.query = event.target.value;
       if (state.view === 'graph') renderGraph();
-      else renderTree();
+      else renderList();
     });
-    el('tree').addEventListener('click', event => {
+    el('logicList').addEventListener('click', event => {
       const button = event.target.closest('[data-id]');
       if (!button) return;
       state.selected = button.dataset.id;
-      renderTree();
+      renderList();
     });
     el('detail').addEventListener('click', event => {
-      const jump = event.target.closest('[data-jump]');
-      if (jump) {
-        state.selected = jump.dataset.jump;
-        state.query = '';
-        el('search').value = '';
-        renderTree();
-        return;
-      }
-      const annotationNode = event.target.closest('[data-graph-annotation]');
-      if (annotationNode) {
-        state.selected = annotationNode.dataset.graphAnnotation;
+      const logicNode = event.target.closest('[data-graph-logic]');
+      if (logicNode) {
+        state.selected = logicNode.dataset.graphLogic;
         state.graphSnippet = null;
-        setView('tree');
+        setView('detail');
         return;
       }
       const snippetNode = event.target.closest('[data-graph-snippet]');
@@ -849,10 +746,10 @@ async function boot() {
       }
     });
   } catch (error) {
-    el('tree').innerHTML = '';
+    el('logicList').innerHTML = '';
     el('detail').innerHTML = `<div class="empty"><h2 class="error">无法读取数据</h2>
       <p>${esc(error.message)}</p>
-      <p>请确认已在项目根目录运行 <span class="mono">dieci init</span> 并写入注释，然后重启本命令。</p>
+      <p>请确认已在项目根目录运行 <span class="mono">dieci init</span> 并写入代码逻辑描述，然后重启本命令。</p>
     </div>`;
   }
 }

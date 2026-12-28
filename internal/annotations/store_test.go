@@ -8,9 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
-func TestInitAndAdd(t *testing.T) {
+func TestInitAndAddLogic(t *testing.T) {
 	root := t.TempDir()
 	path, created, err := Init(root)
 	if err != nil {
@@ -19,38 +20,41 @@ func TestInitAndAdd(t *testing.T) {
 	if !created || path != StorePath(root) {
 		t.Fatalf("unexpected init result: %q %v", path, created)
 	}
-	if _, _, err := Init(root); err != nil {
-		t.Fatal(err)
-	}
 	if _, created, err := Init(root); err != nil || created {
 		t.Fatalf("second init should be idempotent: %v %v", created, err)
 	}
 
-	goal, err := Add(root, AddInput{
-		Kind: "goal", Title: " 收集注释 ", Statement: " 第一版只收集 AI 写的注释。 ",
+	first, err := Add(root, AddInput{
+		Title: " 校验订单金额 ", Statement: " 金额不大于零时返回失败。 ",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(goal.ID, "ann-") || len(goal.ID) != len("ann-")+12 {
-		t.Fatalf("unexpected id: %q", goal.ID)
+	if !strings.HasPrefix(first.ID, "ann-") || len(first.ID) != len("ann-")+12 {
+		t.Fatalf("unexpected id: %q", first.ID)
 	}
-	if goal.Title != "收集注释" || goal.Statement != "第一版只收集 AI 写的注释。" {
-		t.Fatalf("text not trimmed: %#v", goal)
+	if first.Kind != "logic" || KindLabel(first.Kind) != "代码逻辑" {
+		t.Fatalf("unexpected kind: %#v", first)
 	}
-	if goal.Status != "active" || goal.ParentID != "" || goal.CreatedAt == "" {
-		t.Fatalf("unexpected annotation: %#v", goal)
+	if first.Title != "校验订单金额" || first.Statement != "金额不大于零时返回失败。" {
+		t.Fatalf("text not trimmed: %#v", first)
 	}
-	requirement, err := Add(root, AddInput{
-		Kind: "requirement", Title: "层级注释", Statement: "注释可以挂在父注释下面。", ParentID: goal.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
+	if first.Status != "active" {
+		t.Fatalf("unexpected status: %#v", first)
 	}
-	if requirement.ParentID != goal.ID {
-		t.Fatalf("parent not saved: %#v", requirement)
+	if _, err := time.Parse(time.RFC3339Nano, first.CreatedAt); err != nil {
+		t.Fatalf("createdAt invalid: %v", err)
+	}
+	if first.UpdatedAt != first.CreatedAt {
+		t.Fatalf("initial timestamps differ: %#v", first)
 	}
 
+	second, err := Add(root, AddInput{
+		Kind: "logic", Title: "返回小于等于零的判断结果", Statement: "金额小于等于零时返回 false，否则返回 true。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	doc, err := Load(root)
 	if err != nil {
 		t.Fatal(err)
@@ -58,8 +62,15 @@ func TestInitAndAdd(t *testing.T) {
 	if len(doc.Annotations) != 2 || doc.SchemaVersion != SchemaVersion {
 		t.Fatalf("unexpected doc: %#v", doc)
 	}
-	if found, ok := Find(doc.Annotations, requirement.ID); !ok || found.Title != "层级注释" {
+	if found, ok := Find(doc.Annotations, second.ID); !ok || found.Title != second.Title {
 		t.Fatalf("find failed: %#v %v", found, ok)
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "parentId") || strings.Contains(string(data), "feature") {
+		t.Fatalf("obsolete fields leaked into JSON: %s", data)
 	}
 }
 
@@ -68,8 +79,7 @@ func TestAddValidationDoesNotModifyStore(t *testing.T) {
 	if _, _, err := Init(root); err != nil {
 		t.Fatal(err)
 	}
-	goal, err := Add(root, AddInput{Kind: "goal", Title: "目标", Statement: "已有内容"})
-	if err != nil {
+	if _, err := Add(root, AddInput{Title: "已有代码逻辑", Statement: "已有内容"}); err != nil {
 		t.Fatal(err)
 	}
 	before, err := os.ReadFile(StorePath(root))
@@ -77,10 +87,10 @@ func TestAddValidationDoesNotModifyStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []AddInput{
-		{Kind: "invalid", Title: "x", Statement: "y"},
-		{Kind: "note", Title: " ", Statement: "y"},
-		{Kind: "note", Title: "x", Statement: "\n"},
-		{Kind: "note", Title: "x", Statement: "y", ParentID: "ann-does-not-exist"},
+		{Kind: "goal", Title: "x", Statement: "y"},
+		{Kind: "feature", Title: "x", Statement: "y"},
+		{Kind: "logic", Title: " ", Statement: "y"},
+		{Kind: "logic", Title: "x", Statement: "\n"},
 	}
 	for _, input := range cases {
 		if _, err := Add(root, input); err == nil {
@@ -94,57 +104,26 @@ func TestAddValidationDoesNotModifyStore(t *testing.T) {
 	if string(before) != string(after) {
 		t.Fatal("invalid add modified annotations file")
 	}
-	if _, err := Add(root, AddInput{Kind: "note", Title: "x", Statement: "y", ParentID: goal.ID + "-missing"}); err == nil {
-		t.Fatal("missing parent accepted")
-	}
 }
 
-func TestFeatureMustBeUnderBusinessAnnotation(t *testing.T) {
+func TestOldBusinessSchemaIsRejected(t *testing.T) {
 	root := t.TempDir()
-	goal, err := Add(root, AddInput{Kind: "goal", Title: "目标", Statement: "业务目标"})
+	if err := os.MkdirAll(filepath.Join(root, StoreDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := []byte(`{"schemaVersion":2,"annotations":[{"id":"ann-1","kind":"goal","title":"业务目标","statement":"旧业务注释","status":"active","createdAt":"2026-12-28T11:30:00Z","updatedAt":"2026-12-28T11:30:00Z"}]}`)
+	if err := os.WriteFile(StorePath(root), old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "不支持的代码逻辑库版本") {
+		t.Fatalf("old business schema was accepted: %v", err)
+	}
+	after, err := os.ReadFile(StorePath(root))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Add(root, AddInput{Kind: "feature", Title: "孤立功能", Statement: "没有父注释"}); err == nil {
-		t.Fatal("feature without parent accepted")
-	}
-	if _, err := Add(root, AddInput{
-		Kind: "feature", Title: "坏父级", Statement: "父级不存在", ParentID: "ann-missing",
-	}); err == nil {
-		t.Fatal("feature with missing parent accepted")
-	}
-	requirement, err := Add(root, AddInput{
-		Kind: "requirement", Title: "需求", Statement: "业务需求", ParentID: goal.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	feature, err := Add(root, AddInput{
-		Kind: "feature", Title: "功能", Statement: "具体做一件事", ParentID: requirement.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	nested, err := Add(root, AddInput{
-		Kind: "feature", Title: "子功能", Statement: "功能下面还能细分功能", ParentID: feature.ID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if nested.ParentID != feature.ID {
-		t.Fatalf("nested feature parent wrong: %#v", nested)
-	}
-	if _, err := Add(root, AddInput{
-		Kind: "note", Title: "业务挂在功能下", Statement: "不允许反向层级", ParentID: feature.ID,
-	}); err == nil {
-		t.Fatal("business annotation under feature accepted")
-	}
-	doc, err := Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if doc.SchemaVersion != SchemaVersion {
-		t.Fatalf("schema version = %d, want %d", doc.SchemaVersion, SchemaVersion)
+	if string(after) != string(old) {
+		t.Fatal("old business schema was modified")
 	}
 }
 
@@ -155,14 +134,14 @@ func TestMalformedStoreIsNeverOverwritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := StorePath(root)
-	bad := []byte(`{"schemaVersion":1,"annotations":[{"id":"ann-1"`)
+	bad := []byte(`{"schemaVersion":3,"annotations":[{"id":"ann-1"`)
 	if err := os.WriteFile(path, bad, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := Init(root); err == nil {
 		t.Fatal("init should refuse malformed store")
 	}
-	if _, err := Add(root, AddInput{Kind: "note", Title: "x", Statement: "y"}); err == nil {
+	if _, err := Add(root, AddInput{Title: "x", Statement: "y"}); err == nil {
 		t.Fatal("add should refuse malformed store")
 	}
 	after, err := os.ReadFile(path)
@@ -179,7 +158,7 @@ func TestUnknownJSONFieldRejected(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, StoreDir), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte(`{"schemaVersion":1,"annotations":[],"unexpected":true}`)
+	data := []byte(`{"schemaVersion":3,"annotations":[],"parentId":"ann-old"}`)
 	if err := os.WriteFile(StorePath(root), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -196,17 +175,17 @@ func TestConcurrentAddsAreNotLost(t *testing.T) {
 	ids := make(chan string, workers)
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
-		go func(i int) {
+		go func() {
 			defer wg.Done()
 			annotation, err := Add(root, AddInput{
-				Kind: "note", Title: "并发注释", Statement: "并发写入不能被覆盖",
+				Title: "并发代码逻辑", Statement: "并发写入不能被覆盖",
 			})
 			if err != nil {
 				errs <- err
 				return
 			}
 			ids <- annotation.ID
-		}(i)
+		}()
 	}
 	wg.Wait()
 	close(errs)
@@ -226,40 +205,33 @@ func TestConcurrentAddsAreNotLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(doc.Annotations) != workers || len(seen) != workers {
-		t.Fatalf("lost concurrent annotations: got %d expected %d", len(doc.Annotations), workers)
+		t.Fatalf("lost concurrent logics: got %d expected %d", len(doc.Annotations), workers)
 	}
 	if _, err := os.Stat(filepath.Join(root, StoreDir, "annotations.lock")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("lock file left behind: %v", err)
 	}
 }
 
-func TestRenderTree(t *testing.T) {
+func TestRenderList(t *testing.T) {
 	root := t.TempDir()
-	goal, err := Add(root, AddInput{Kind: "goal", Title: "目标", Statement: "总目标"})
+	first, err := Add(root, AddInput{Title: "校验金额", Statement: "第一行\n第二行"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	requirement, err := Add(root, AddInput{Kind: "requirement", Title: "需求", Statement: "第一行\n第二行", ParentID: goal.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Add(root, AddInput{Kind: "acceptance", Title: "验收", Statement: "通过测试", ParentID: requirement.ID}); err != nil {
+	if _, err := Add(root, AddInput{Title: "返回判断结果", Statement: "金额大于零时返回 true。"}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := List(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tree := RenderTree(list)
-	if !strings.Contains(tree, "[目标] "+goal.ID+" 目标") ||
-		!strings.Contains(tree, "  └─ [需求] "+requirement.ID+" 需求") ||
-		!strings.Contains(tree, "    第一行") ||
-		!strings.Contains(tree, "    第二行") ||
-		!strings.Contains(tree, "    └─ [验收]") {
-		t.Fatalf("unexpected tree:\n%s", tree)
+	text := RenderList(list)
+	if !strings.Contains(text, "[代码逻辑] "+first.ID+" 校验金额") ||
+		!strings.Contains(text, "\n  第一行\n  第二行") ||
+		!strings.Contains(text, "[代码逻辑]") {
+		t.Fatalf("unexpected list:\n%s", text)
 	}
-	data, _ := json.Marshal(list)
-	if len(data) == 0 {
-		t.Fatal("json marshal failed")
+	if strings.Contains(text, "└─") || strings.Contains(text, "功能") || strings.Contains(text, "业务注释") {
+		t.Fatalf("obsolete hierarchy or feature wording in list:\n%s", text)
 	}
 }

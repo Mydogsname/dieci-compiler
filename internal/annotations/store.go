@@ -25,14 +25,14 @@ func readDocument(path string) (*Document, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&doc); err != nil {
-		return nil, fmt.Errorf("注释库不是合法 JSON：%w", err)
+		return nil, fmt.Errorf("代码逻辑库不是合法 JSON：%w", err)
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, errors.New("注释库 JSON 后有多余内容")
+		return nil, errors.New("代码逻辑库 JSON 后有多余内容")
 	}
 	if err := validateDocument(&doc); err != nil {
-		return nil, fmt.Errorf("注释库结构无效：%w", err)
+		return nil, fmt.Errorf("代码逻辑库结构无效：%w", err)
 	}
 	sortForOutput(doc.Annotations)
 	return &doc, nil
@@ -103,20 +103,20 @@ func withLock(root string, fn func() error) error {
 			return fn()
 		}
 		if !errors.Is(err, os.ErrExist) && !errors.Is(err, os.ErrPermission) {
-			return fmt.Errorf("无法获取注释写入锁：%w", err)
+			return fmt.Errorf("无法获取代码逻辑写入锁：%w", err)
 		}
 		if info, statErr := os.Stat(lockPath); statErr == nil && time.Since(info.ModTime()) > 2*time.Minute {
 			_ = os.Remove(lockPath)
 			continue
 		}
 		if time.Now().After(deadline) {
-			return errors.New("写入超时：另一个 dieci 进程正在修改注释")
+			return errors.New("写入超时：另一个 dieci 进程正在修改代码逻辑库")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 }
 
-// Init 创建空的注释库；重复执行不覆盖已有内容。
+// Init 创建空的代码逻辑库；重复执行不覆盖已有内容。
 func Init(root string) (path string, created bool, err error) {
 	abs, err := filepathAbs(root)
 	if err != nil {
@@ -126,7 +126,7 @@ func Init(root string) (path string, created bool, err error) {
 	err = withLock(abs, func() error {
 		if _, statErr := os.Stat(path); statErr == nil {
 			if _, loadErr := readDocument(path); loadErr != nil {
-				return fmt.Errorf("已有注释库无法读取，未覆盖：%w", loadErr)
+				return fmt.Errorf("已有代码逻辑库无法读取，未覆盖：%w", loadErr)
 			}
 			created = false
 			return nil
@@ -145,7 +145,7 @@ func Init(root string) (path string, created bool, err error) {
 	return path, created, err
 }
 
-// Add 追加一条注释。读改写全程持锁，写临时文件后原子替换。
+// Add 追加一条代码逻辑。读改写全程持锁，写临时文件后原子替换。
 func Add(root string, input AddInput) (Annotation, error) {
 	abs, err := filepathAbs(root)
 	if err != nil {
@@ -164,43 +164,6 @@ func Add(root string, input AddInput) (Annotation, error) {
 		} else if loadErr != nil {
 			return loadErr
 		}
-		byID := make(map[string]Annotation, len(doc.Annotations))
-		for _, annotation := range doc.Annotations {
-			byID[annotation.ID] = annotation
-		}
-		if IsFeature(normalized.Kind) {
-			if normalized.ParentID == "" {
-				return errors.New("功能说明 kind=feature 必须指定 --parent，作为业务注释的子注释")
-			}
-			if _, ok := byID[normalized.ParentID]; !ok {
-				return fmt.Errorf("父注释不存在：%s", normalized.ParentID)
-			}
-			cursor := normalized.ParentID
-			foundBusiness := false
-			for cursor != "" {
-				parent, ok := byID[cursor]
-				if !ok {
-					return fmt.Errorf("父注释不存在：%s", cursor)
-				}
-				if !IsFeature(parent.Kind) {
-					foundBusiness = true
-					break
-				}
-				cursor = parent.ParentID
-			}
-			if !foundBusiness {
-				return errors.New("功能说明的父注释链必须通向业务注释")
-			}
-		}
-		if normalized.ParentID != "" {
-			parent, found := byID[normalized.ParentID]
-			if !found {
-				return fmt.Errorf("父注释不存在：%s", normalized.ParentID)
-			}
-			if !IsFeature(normalized.Kind) && IsFeature(parent.Kind) {
-				return fmt.Errorf("业务注释不能挂在功能说明 %s 下面", normalized.ParentID)
-			}
-		}
 		existing := make(map[string]bool, len(doc.Annotations))
 		for _, annotation := range doc.Annotations {
 			existing[annotation.ID] = true
@@ -215,13 +178,11 @@ func Add(root string, input AddInput) (Annotation, error) {
 			Kind:      normalized.Kind,
 			Title:     normalized.Title,
 			Statement: normalized.Statement,
-			ParentID:  normalized.ParentID,
 			Status:    "active",
 			CreatedAt: now,
 			UpdatedAt: now,
 		}
 		doc.Annotations = append(doc.Annotations, added)
-		doc.SchemaVersion = SchemaVersion
 		if validateErr := validateDocument(doc); validateErr != nil {
 			return validateErr
 		}
@@ -242,7 +203,7 @@ func Add(root string, input AddInput) (Annotation, error) {
 				return nil
 			}
 		}
-		return errors.New("写入后复核失败：新注释未出现在文件中")
+		return errors.New("写入后复核失败：新代码逻辑未出现在文件中")
 	})
 	if err != nil {
 		return Annotation{}, err
@@ -270,12 +231,12 @@ func newID(existing map[string]bool) (string, error) {
 	for attempt := 0; attempt < 32; attempt++ {
 		random := make([]byte, 6)
 		if _, err := rand.Read(random); err != nil {
-			return "", fmt.Errorf("生成注释 ID 失败：%w", err)
+			return "", fmt.Errorf("生成代码逻辑 ID 失败：%w", err)
 		}
 		id := "ann-" + hex.EncodeToString(random)
 		if !existing[id] {
 			return id, nil
 		}
 	}
-	return "", errors.New("生成唯一注释 ID 失败")
+	return "", errors.New("生成唯一代码逻辑 ID 失败")
 }

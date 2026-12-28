@@ -11,29 +11,29 @@ import (
 )
 
 const (
-	SchemaVersion = 1
+	SchemaVersion = 2
 	StoreDir      = ".dieci"
 	FileName      = "snippets.json"
 )
 
 var relations = []string{"implements", "supports", "tests", "references"}
 
-type FeatureLink struct {
-	AnnotationID string `json:"annotationId"`
-	Relation     string `json:"relation"`
-	CreatedAt    string `json:"createdAt"`
+type LogicLink struct {
+	LogicID   string `json:"logicId"`
+	Relation  string `json:"relation"`
+	CreatedAt string `json:"createdAt"`
 }
 
 type Snippet struct {
-	ID         string        `json:"id"`
-	FilePath   string        `json:"filePath"`
-	Language   string        `json:"language"`
-	StartLine  int           `json:"startLine"`
-	EndLine    int           `json:"endLine"`
-	CodeText   string        `json:"codeText"`
-	CodeHash   string        `json:"codeHash"`
-	CapturedAt string        `json:"capturedAt"`
-	Features   []FeatureLink `json:"features"`
+	ID         string      `json:"id"`
+	FilePath   string      `json:"filePath"`
+	Language   string      `json:"language"`
+	StartLine  int         `json:"startLine"`
+	EndLine    int         `json:"endLine"`
+	CodeText   string      `json:"codeText"`
+	CodeHash   string      `json:"codeHash"`
+	CapturedAt string      `json:"capturedAt"`
+	Logics     []LogicLink `json:"logics"`
 }
 
 type Document struct {
@@ -42,11 +42,11 @@ type Document struct {
 }
 
 type Input struct {
-	FeatureIDs []string
-	FilePath   string
-	StartLine  int
-	EndLine    int
-	Relation   string
+	LogicIDs  []string
+	FilePath  string
+	StartLine int
+	EndLine   int
+	Relation  string
 }
 
 func StorePath(root string) string {
@@ -122,22 +122,22 @@ func validateSnippetContent(snippet Snippet) error {
 	if _, err := time.Parse(time.RFC3339Nano, snippet.CapturedAt); err != nil {
 		return fmt.Errorf("capturedAt 不合法：%w", err)
 	}
-	if len(snippet.Features) == 0 {
-		return errors.New("每个代码片段必须至少关联一条功能说明")
+	if len(snippet.Logics) == 0 {
+		return errors.New("每个代码片段必须至少关联一条代码逻辑描述")
 	}
 	seen := map[string]bool{}
-	for _, feature := range snippet.Features {
-		if feature.AnnotationID == "" {
-			return errors.New("关联的功能说明 ID 不能为空")
+	for _, logic := range snippet.Logics {
+		if logic.LogicID == "" {
+			return errors.New("关联的代码逻辑 ID 不能为空")
 		}
-		if seen[feature.AnnotationID] {
-			return fmt.Errorf("同一代码片段重复关联功能说明：%s", feature.AnnotationID)
+		if seen[logic.LogicID] {
+			return fmt.Errorf("同一代码片段重复关联代码逻辑：%s", logic.LogicID)
 		}
-		seen[feature.AnnotationID] = true
-		if !IsRelation(feature.Relation) {
-			return fmt.Errorf("relation 不合法：%s", feature.Relation)
+		seen[logic.LogicID] = true
+		if !IsRelation(logic.Relation) {
+			return fmt.Errorf("relation 不合法：%s", logic.Relation)
 		}
-		if _, err := time.Parse(time.RFC3339Nano, feature.CreatedAt); err != nil {
+		if _, err := time.Parse(time.RFC3339Nano, logic.CreatedAt); err != nil {
 			return fmt.Errorf("关系 createdAt 不合法：%w", err)
 		}
 	}

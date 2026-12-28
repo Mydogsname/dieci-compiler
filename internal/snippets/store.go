@@ -119,7 +119,7 @@ func newID(existing map[string]bool) (string, error) {
 	return "", errors.New("生成唯一代码片段 ID 失败")
 }
 
-// Load 读取代码片段库并核对每条关系都指向真实的 feature 注释。
+// Load 读取代码片段库并核对每条关系都指向真实的代码逻辑描述。
 func Load(root string) (*Document, error) {
 	path := StorePath(root)
 	doc, err := readDocument(path)
@@ -131,42 +131,42 @@ func Load(root string) (*Document, error) {
 	}
 	annotationDoc, err := annotations.Load(root)
 	if err != nil {
-		return nil, fmt.Errorf("代码片段库存在但注释库不可读：%w", err)
+		return nil, fmt.Errorf("代码片段库存在但代码逻辑库不可读：%w", err)
 	}
 	byID := make(map[string]annotations.Annotation, len(annotationDoc.Annotations))
 	for _, annotation := range annotationDoc.Annotations {
 		byID[annotation.ID] = annotation
 	}
 	for _, snippet := range doc.Snippets {
-		for _, link := range snippet.Features {
-			annotation, ok := byID[link.AnnotationID]
+		for _, link := range snippet.Logics {
+			annotation, ok := byID[link.LogicID]
 			if !ok {
-				return nil, fmt.Errorf("代码片段 %s 关联的功能说明不存在：%s", snippet.ID, link.AnnotationID)
+				return nil, fmt.Errorf("代码片段 %s 关联的代码逻辑不存在：%s", snippet.ID, link.LogicID)
 			}
-			if !annotations.IsFeature(annotation.Kind) {
-				return nil, fmt.Errorf("代码片段 %s 只能关联 kind=feature 的功能说明，%s 是 %s", snippet.ID, annotation.ID, annotation.Kind)
+			if !annotations.IsLogic(annotation.Kind) {
+				return nil, fmt.Errorf("代码片段 %s 只能关联 kind=logic 的代码逻辑描述，%s 是 %s", snippet.ID, annotation.ID, annotation.Kind)
 			}
 		}
 	}
 	return doc, nil
 }
 
-// Append 在锁内合并同一代码范围：相同文件/行范围/内容哈希复用已有片段，只补新的功能关系。
-func Append(root string, snippet Snippet) (Snippet, bool, []FeatureLink, int, error) {
+// Append 在锁内合并同一代码范围：相同文件/行范围/内容哈希复用已有片段，只补新的代码逻辑关系。
+func Append(root string, snippet Snippet) (Snippet, bool, []LogicLink, int, error) {
 	if err := validateSnippetContent(snippet); err != nil {
 		return Snippet{}, false, nil, 0, err
 	}
-	featureIDs := make([]string, 0, len(snippet.Features))
-	for _, feature := range snippet.Features {
-		featureIDs = append(featureIDs, feature.AnnotationID)
+	logicIDs := make([]string, 0, len(snippet.Logics))
+	for _, logic := range snippet.Logics {
+		logicIDs = append(logicIDs, logic.LogicID)
 	}
-	if err := validateFeatureReferences(root, featureIDs); err != nil {
+	if err := validateLogicReferences(root, logicIDs); err != nil {
 		return Snippet{}, false, nil, 0, err
 	}
 	path := StorePath(root)
 	var result Snippet
 	var created bool
-	var addedLinks []FeatureLink
+	var addedLinks []LogicLink
 	skipped := 0
 	err := withLock(root, func() error {
 		doc, readErr := readDocument(path)
@@ -186,17 +186,17 @@ func Append(root string, snippet Snippet) (Snippet, bool, []FeatureLink, int, er
 				continue
 			}
 			present := map[string]bool{}
-			for _, feature := range existing.Features {
-				present[feature.AnnotationID] = true
+			for _, logic := range existing.Logics {
+				present[logic.LogicID] = true
 			}
-			for _, feature := range snippet.Features {
-				if present[feature.AnnotationID] {
+			for _, logic := range snippet.Logics {
+				if present[logic.LogicID] {
 					skipped++
 					continue
 				}
-				existing.Features = append(existing.Features, feature)
-				present[feature.AnnotationID] = true
-				addedLinks = append(addedLinks, feature)
+				existing.Logics = append(existing.Logics, logic)
+				present[logic.LogicID] = true
+				addedLinks = append(addedLinks, logic)
 			}
 			result = *existing
 			created = false
@@ -223,7 +223,7 @@ func Append(root string, snippet Snippet) (Snippet, bool, []FeatureLink, int, er
 		result.ID = id
 		doc.Snippets = append(doc.Snippets, result)
 		created = true
-		addedLinks = append(addedLinks, result.Features...)
+		addedLinks = append(addedLinks, result.Logics...)
 		if err := validateDocument(doc); err != nil {
 			return err
 		}
@@ -242,7 +242,7 @@ func Append(root string, snippet Snippet) (Snippet, bool, []FeatureLink, int, er
 	return result, created, addedLinks, skipped, nil
 }
 
-func verifyWritten(path, snippetID string, links []FeatureLink) error {
+func verifyWritten(path, snippetID string, links []LogicLink) error {
 	doc, err := readDocument(path)
 	if err != nil {
 		return fmt.Errorf("写入后复核失败：%w", err)
@@ -253,14 +253,14 @@ func verifyWritten(path, snippetID string, links []FeatureLink) error {
 		}
 		for _, link := range links {
 			found := false
-			for _, existing := range snippet.Features {
-				if existing.AnnotationID == link.AnnotationID && existing.Relation == link.Relation {
+			for _, existing := range snippet.Logics {
+				if existing.LogicID == link.LogicID && existing.Relation == link.Relation {
 					found = true
 					break
 				}
 			}
 			if !found {
-				return fmt.Errorf("写入后复核失败：代码片段 %s 缺少功能说明 %s", snippetID, link.AnnotationID)
+				return fmt.Errorf("写入后复核失败：代码片段 %s 缺少代码逻辑 %s", snippetID, link.LogicID)
 			}
 		}
 		return nil

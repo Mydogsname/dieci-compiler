@@ -25,7 +25,7 @@ func TestCLIInitAddListJSON(t *testing.T) {
 	}
 	code, out, errOut := run(t, "",
 		"annotate", "add",
-		"--kind", "goal", "--title", "目标", "--body", "收集 AI 写的注释", "--json",
+		"--title", "校验订单金额", "--body", "金额不大于零时返回失败。", "--json",
 	)
 	if code != 0 || errOut != "" {
 		t.Fatalf("add failed: %d %q %q", code, out, errOut)
@@ -34,40 +34,48 @@ func TestCLIInitAddListJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &added); err != nil {
 		t.Fatal(err)
 	}
-	if !added.OK || added.Annotation == nil || !strings.HasPrefix(added.Annotation.ID, "ann-") {
+	if !added.OK || added.Logic == nil || !strings.HasPrefix(added.Logic.ID, "ann-") ||
+		added.Logic.Kind != "logic" {
 		t.Fatalf("unexpected add result: %#v", added)
 	}
-	id := added.Annotation.ID
 
-	stdin := `{"kind":"requirement","title":"层级注释","statement":"父子关系可读\n第二行","parentId":"` + id + `"}`
+	stdin := `{"title":"返回判断结果","statement":"金额大于零时返回 true，否则返回 false。"}`
 	code, out, errOut = run(t, stdin, "annotate", "add", "--from-json", "--json")
 	if code != 0 || errOut != "" {
 		t.Fatalf("from-json add failed: %d %q %q", code, out, errOut)
 	}
-	var child addResult
-	if err := json.Unmarshal([]byte(out), &child); err != nil {
+	var second addResult
+	if err := json.Unmarshal([]byte(out), &second); err != nil {
 		t.Fatal(err)
 	}
-	if child.Annotation == nil || child.Annotation.ParentID != id || child.Annotation.Statement != "父子关系可读\n第二行" {
-		t.Fatalf("unexpected child: %#v", child)
+	if second.Logic == nil || second.Logic.Kind != "logic" ||
+		second.Logic.Statement != "金额大于零时返回 true，否则返回 false。" {
+		t.Fatalf("unexpected second logic: %#v", second)
 	}
 
 	code, out, errOut = run(t, "", "annotate", "list", "--json")
 	if code != 0 || errOut != "" {
 		t.Fatalf("list failed: %d %q %q", code, out, errOut)
 	}
-	var doc annotations.Document
-	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+	var listed listResult
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if doc.SchemaVersion != annotations.SchemaVersion || len(doc.Annotations) != 2 {
-		t.Fatalf("unexpected document: %#v", doc)
+	if listed.SchemaVersion != annotations.SchemaVersion || len(listed.Annotations) != 2 || len(listed.Snippets) != 0 {
+		t.Fatalf("unexpected document: %#v", listed)
+	}
+	for _, logic := range listed.Annotations {
+		if logic.Kind != "logic" || logic.Title == "" || logic.Statement == "" {
+			t.Fatalf("unexpected logic: %#v", logic)
+		}
 	}
 
 	code, out, errOut = run(t, "", "annotate", "list")
-	if code != 0 || !strings.Contains(out, "注释树（2 条，代码片段 0 个）") ||
-		!strings.Contains(out, "└─ [需求]") || errOut != "" {
-		t.Fatalf("human tree unexpected: %d %q %q", code, out, errOut)
+	if code != 0 || !strings.Contains(out, "代码逻辑（2 条，代码片段 0 个）") ||
+		!strings.Contains(out, "[代码逻辑]") ||
+		strings.Contains(out, "└─") || strings.Contains(out, "功能") || strings.Contains(out, "业务注释") ||
+		errOut != "" {
+		t.Fatalf("human list unexpected: %d %q %q", code, out, errOut)
 	}
 }
 
@@ -76,16 +84,20 @@ func TestCLIValidationAndExitCodes(t *testing.T) {
 	if code, _, _ := run(t, "", "init"); code != 0 {
 		t.Fatal("init failed")
 	}
-	if code, _, _ := run(t, "", "annotate", "add", "--kind", "goal", "--title", "已有", "--body", "已有内容"); code != 0 {
+	if code, _, _ := run(t, "", "annotate", "add", "--title", "已有", "--body", "已有内容"); code != 0 {
 		t.Fatal("initial add failed")
 	}
 	before, err := os.ReadFile(annotations.StorePath("."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, out, errOut := run(t, "", "annotate", "add", "--kind", "bad", "--title", "x", "--body", "y", "--json")
+	code, out, errOut := run(t, "", "annotate", "add", "--kind", "goal", "--title", "x", "--body", "y", "--json")
 	if code != 1 || !strings.Contains(out, `"ok": false`) || !strings.Contains(errOut, "kind 只能是") {
-		t.Fatalf("invalid add unexpected: %d %q %q", code, out, errOut)
+		t.Fatalf("invalid kind unexpected: %d %q %q", code, out, errOut)
+	}
+	if code, _, errOut := run(t, "", "annotate", "add", "--kind", "feature", "--title", "x", "--body", "y"); code != 1 ||
+		!strings.Contains(errOut, "kind 只能是") {
+		t.Fatalf("old feature kind unexpected: %d %q", code, errOut)
 	}
 	after, err := os.ReadFile(annotations.StorePath("."))
 	if err != nil {
@@ -96,6 +108,10 @@ func TestCLIValidationAndExitCodes(t *testing.T) {
 	}
 	if code, _, _ := run(t, "", "annotate", "add", "--from-json", "--title", "x"); code != 1 {
 		t.Fatalf("mixed from-json/flags should fail, got %d", code)
+	}
+	if code, _, errOut := run(t, `{"title":"x","statement":"y","parentId":"ann-old"}`, "annotate", "add", "--from-json"); code != 1 ||
+		!strings.Contains(errOut, "unknown field") {
+		t.Fatalf("obsolete parentId should be rejected: %d %q", code, errOut)
 	}
 	if code, _, _ := run(t, "", "annotate", "unknown"); code != 2 {
 		t.Fatalf("unknown subcommand should return 2, got %d", code)
@@ -127,7 +143,7 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 		t.Fatalf("init failed: %s", errOut)
 	}
 	code, out, errOut := run(t, "", "annotate", "add",
-		"--kind", "goal", "--title", "订单", "--body", "订单金额必须有效。", "--json")
+		"--kind", "logic", "--title", "校验订单金额", "--body", "金额大于零时返回 true，否则返回 false。", "--json")
 	if code != 0 {
 		t.Fatalf("add failed: %s", errOut)
 	}
@@ -135,48 +151,9 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &added); err != nil {
 		t.Fatal(err)
 	}
-	goalID := added.Annotation.ID
+	logicID := added.Logic.ID
 
-	code, out, errOut = run(t, "", "annotate", "add",
-		"--kind", "requirement", "--title", "下单前校验金额", "--body", "金额必须大于零。",
-		"--parent", goalID, "--json")
-	if code != 0 {
-		t.Fatalf("requirement add failed: %s", errOut)
-	}
-	if err := json.Unmarshal([]byte(out), &added); err != nil {
-		t.Fatal(err)
-	}
-	requirementID := added.Annotation.ID
-
-	if code, _, errOut := run(t, "", "annotate", "add",
-		"--kind", "feature", "--title", "孤立功能", "--body", "没有父注释", "--json"); code != 1 ||
-		!strings.Contains(errOut, "必须指定 --parent") {
-		t.Fatalf("feature without parent unexpected: %d %q", code, errOut)
-	}
-	if code, _, errOut := run(t, "", "annotate", "add",
-		"--kind", "note", "--title", "错层业务", "--body", "不能放在功能下面", "--parent", requirementID, "--json"); code != 0 {
-		t.Fatalf("note add failed: %d %q", code, errOut)
-	}
-
-	code, out, errOut = run(t, "", "annotate", "add",
-		"--kind", "feature", "--title", "校验订单金额", "--body", "金额不大于零时返回失败。",
-		"--parent", requirementID, "--json")
-	if code != 0 {
-		t.Fatalf("feature add failed: %s", errOut)
-	}
-	if err := json.Unmarshal([]byte(out), &added); err != nil {
-		t.Fatal(err)
-	}
-	featureID := added.Annotation.ID
-
-	if code, _, errOut := run(t, "", "annotate", "add",
-		"--kind", "note", "--title", "反向层级", "--body", "业务注释不能挂在功能下面",
-		"--parent", featureID, "--json"); code != 1 ||
-		!strings.Contains(errOut, "不能挂在功能说明") {
-		t.Fatalf("business under feature unexpected: %d %q", code, errOut)
-	}
-
-	code, out, errOut = run(t, "", "record", "--feature", featureID,
+	code, out, errOut = run(t, "", "record", "--logic", logicID,
 		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
 	if code != 0 || errOut != "" {
 		t.Fatalf("record failed: %d %s %s", code, out, errOut)
@@ -190,8 +167,11 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 		recorded.Snippet.StartLine != 3 || recorded.Snippet.EndLine != 5 ||
 		!strings.Contains(recorded.Snippet.CodeText, "func validate") ||
 		!strings.Contains(recorded.Snippet.CodeText, "amount > 0") ||
-		len(recorded.AddedFeatures) != 1 || recorded.AddedFeatures[0].AnnotationID != featureID {
+		len(recorded.AddedLogics) != 1 || recorded.AddedLogics[0].LogicID != logicID {
 		t.Fatalf("unexpected record result: %#v", recorded)
+	}
+	if len(recorded.Snippet.Logics) != 1 || recorded.Snippet.Logics[0].LogicID != logicID {
+		t.Fatalf("unexpected snippet links: %#v", recorded.Snippet)
 	}
 	snippetID := recorded.Snippet.ID
 
@@ -209,15 +189,15 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Annotations) != 4 || len(listed.Snippets) != 1 ||
+	if len(listed.Annotations) != 1 || len(listed.Snippets) != 1 ||
 		listed.Snippets[0].FilePath != "src/order.go" ||
 		listed.Snippets[0].ID != snippetID ||
-		len(listed.Snippets[0].Features) != 1 ||
-		listed.Snippets[0].Features[0].AnnotationID != featureID {
+		len(listed.Snippets[0].Logics) != 1 ||
+		listed.Snippets[0].Logics[0].LogicID != logicID {
 		t.Fatalf("unexpected list JSON: %#v", listed)
 	}
 
-	code, out, errOut = run(t, "", "record", "--feature", featureID,
+	code, out, errOut = run(t, "", "record", "--logic", logicID,
 		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
 	if code != 0 {
 		t.Fatalf("repeat record failed: %s", errOut)
@@ -227,44 +207,44 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 		t.Fatal(err)
 	}
 	if recorded.Created || recorded.Snippet == nil || recorded.Snippet.ID != snippetID ||
-		len(recorded.AddedFeatures) != 0 || recorded.Skipped != 1 {
+		len(recorded.AddedLogics) != 0 || recorded.Skipped != 1 {
 		t.Fatalf("repeat record should reuse snippet and skip link: %#v", recorded)
 	}
 
 	code, out, errOut = run(t, "", "annotate", "add",
-		"--kind", "feature", "--title", "拒绝无效金额", "--body", "说明同一段代码的另一项功能。",
-		"--parent", requirementID, "--json")
+		"--title", "拒绝非正数", "--body", "金额小于等于零时返回 false。", "--json")
 	if code != 0 {
-		t.Fatalf("second feature add failed: %s", errOut)
+		t.Fatalf("second logic add failed: %s", errOut)
 	}
 	if err := json.Unmarshal([]byte(out), &added); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errOut = run(t, "", "record", "--feature", added.Annotation.ID,
+	secondID := added.Logic.ID
+	code, out, errOut = run(t, "", "record", "--logic", secondID,
 		"--file", "src/order.go", "--start", "3", "--end", "5", "--json")
 	if code != 0 {
-		t.Fatalf("record second feature failed: %s", errOut)
+		t.Fatalf("record second logic failed: %s", errOut)
 	}
 	recorded = recordResult{}
 	if err := json.Unmarshal([]byte(out), &recorded); err != nil {
 		t.Fatal(err)
 	}
 	if recorded.Created || recorded.Snippet == nil || recorded.Snippet.ID != snippetID ||
-		len(recorded.Snippet.Features) != 2 || len(recorded.AddedFeatures) != 1 {
-		t.Fatalf("adding a second feature should reuse the same snippet: %#v", recorded)
+		len(recorded.Snippet.Logics) != 2 || len(recorded.AddedLogics) != 1 {
+		t.Fatalf("adding a second code logic should reuse the same snippet: %#v", recorded)
 	}
 
-	if code, _, errOut := run(t, "", "record", "--feature", requirementID,
+	if code, _, errOut := run(t, "", "record", "--logic", "ann-missing",
 		"--file", "src/order.go", "--start", "3", "--end", "5"); code != 1 ||
-		!strings.Contains(errOut, "kind=feature") {
-		t.Fatalf("business annotation record unexpected: %d %q", code, errOut)
+		!strings.Contains(errOut, "代码逻辑不存在") {
+		t.Fatalf("missing code logic unexpected: %d %q", code, errOut)
 	}
-	if code, _, errOut := run(t, "", "record", "--feature", featureID,
+	if code, _, errOut := run(t, "", "record", "--logic", logicID,
 		"--file", "missing.go", "--start", "1", "--end", "1"); code != 1 ||
 		!strings.Contains(errOut, "文件不存在") {
 		t.Fatalf("missing file unexpected: %d %q", code, errOut)
 	}
-	if code, _, errOut := run(t, "", "record", "--feature", featureID,
+	if code, _, errOut := run(t, "", "record", "--logic", logicID,
 		"--file", "src/order.go", "--start", "1", "--end", "99"); code != 1 ||
 		!strings.Contains(errOut, "行范围超出文件") {
 		t.Fatalf("out of range unexpected: %d %q", code, errOut)

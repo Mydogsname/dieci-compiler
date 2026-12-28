@@ -16,10 +16,10 @@ import (
 )
 
 type Result struct {
-	Snippet       Snippet
-	Created       bool
-	AddedFeatures []FeatureLink
-	Skipped       int
+	Snippet     Snippet
+	Created     bool
+	AddedLogics []LogicLink
+	Skipped     int
 }
 
 func normalizeFilePath(root, raw string) (abs, rel string, err error) {
@@ -85,11 +85,11 @@ func languageOf(rel string) string {
 	return ext
 }
 
-func validateFeatureReferences(root string, ids []string) error {
+func validateLogicReferences(root string, ids []string) error {
 	annotationDoc, err := annotations.Load(root)
 	if err != nil {
 		if errors.Is(err, annotations.ErrNotInitialized) {
-			return errors.New("注释库尚未初始化，请先 dieci init 并写功能说明")
+			return errors.New("代码逻辑库尚未初始化，请先 dieci init 并写代码逻辑描述")
 		}
 		return err
 	}
@@ -100,13 +100,13 @@ func validateFeatureReferences(root string, ids []string) error {
 	for _, id := range ids {
 		annotation, ok := byID[id]
 		if !ok {
-			return fmt.Errorf("功能说明不存在：%s", id)
+			return fmt.Errorf("代码逻辑不存在：%s", id)
 		}
-		if !annotations.IsFeature(annotation.Kind) {
-			return fmt.Errorf("代码片段只能关联 kind=feature 的功能说明：%s 是 %s", id, annotation.Kind)
+		if !annotations.IsLogic(annotation.Kind) {
+			return fmt.Errorf("代码片段只能关联 kind=logic 的代码逻辑描述：%s 是 %s", id, annotation.Kind)
 		}
 		if annotation.Status != "active" {
-			return fmt.Errorf("功能说明不是 active 状态：%s（%s）", id, annotation.Status)
+			return fmt.Errorf("代码逻辑不是 active 状态：%s（%s）", id, annotation.Status)
 		}
 	}
 	return nil
@@ -114,21 +114,21 @@ func validateFeatureReferences(root string, ids []string) error {
 
 // Record 读取工作区文件的实际行范围，保存代码原文；不依赖 Git，不读取 commit。
 func Record(root string, input Input) (Result, error) {
-	if len(input.FeatureIDs) == 0 {
-		return Result{}, errors.New("至少需要一个 --feature 功能说明 ID")
+	if len(input.LogicIDs) == 0 {
+		return Result{}, errors.New("至少需要一个 --logic 代码逻辑 ID")
 	}
-	features := make([]string, 0, len(input.FeatureIDs))
+	logics := make([]string, 0, len(input.LogicIDs))
 	seen := map[string]bool{}
-	for _, raw := range input.FeatureIDs {
+	for _, raw := range input.LogicIDs {
 		id := strings.TrimSpace(raw)
 		if id == "" {
-			return Result{}, errors.New("--feature 不能为空")
+			return Result{}, errors.New("--logic 不能为空")
 		}
 		if seen[id] {
-			return Result{}, fmt.Errorf("重复的 --feature：%s", id)
+			return Result{}, fmt.Errorf("重复的 --logic：%s", id)
 		}
 		seen[id] = true
-		features = append(features, id)
+		logics = append(logics, id)
 	}
 	relation := strings.TrimSpace(input.Relation)
 	if relation == "" {
@@ -137,7 +137,7 @@ func Record(root string, input Input) (Result, error) {
 	if !IsRelation(relation) {
 		return Result{}, fmt.Errorf("--relation 只能是：%s", strings.Join(RelationNames(), " / "))
 	}
-	if err := validateFeatureReferences(root, features); err != nil {
+	if err := validateLogicReferences(root, logics); err != nil {
 		return Result{}, err
 	}
 	abs, rel, err := normalizeFilePath(root, input.FilePath)
@@ -164,19 +164,19 @@ func Record(root string, input Input) (Result, error) {
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	sum := sha256.Sum256([]byte(codeText))
-	links := make([]FeatureLink, 0, len(features))
-	for _, id := range features {
-		links = append(links, FeatureLink{AnnotationID: id, Relation: relation, CreatedAt: now})
+	links := make([]LogicLink, 0, len(logics))
+	for _, id := range logics {
+		links = append(links, LogicLink{LogicID: id, Relation: relation, CreatedAt: now})
 	}
 	snippet := Snippet{
 		FilePath: rel, Language: languageOf(rel),
 		StartLine: input.StartLine, EndLine: input.EndLine,
 		CodeText: codeText, CodeHash: hex.EncodeToString(sum[:]),
-		CapturedAt: now, Features: links,
+		CapturedAt: now, Logics: links,
 	}
 	saved, created, addedLinks, skipped, err := Append(root, snippet)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Snippet: saved, Created: created, AddedFeatures: addedLinks, Skipped: skipped}, nil
+	return Result{Snippet: saved, Created: created, AddedLogics: addedLinks, Skipped: skipped}, nil
 }
