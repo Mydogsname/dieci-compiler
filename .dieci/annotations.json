@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "annotations": [
+    {
+      "id": "ann-3e8d05b6361d",
+      "kind": "goal",
+      "title": "dieci：注释与代码关系收集",
+      "statement": "提供 Go CLI，让 AI 写结构化注释、记录与 Git 代码文件的关系，并让人类通过只读界面查看。",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:39.5076361Z",
+      "updatedAt": "2026-12-28T11:00:39.5076361Z"
+    },
+    {
+      "id": "ann-221038588d8a",
+      "kind": "module",
+      "title": "注释存储",
+      "statement": "注释写入 .dieci/annotations.json，支持类型、父子层级、文件锁、原子写入、损坏保护和树形显示。",
+      "parentId": "ann-3e8d05b6361d",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:39.7599669Z",
+      "updatedAt": "2026-12-28T11:00:39.7599669Z"
+    },
+    {
+      "id": "ann-92c4e25d58ff",
+      "kind": "module",
+      "title": "代码关系",
+      "statement": "record 从 Git HEAD 收集已跟踪且无未提交改动的文件，记录 commit、路径、关系类型、内容 SHA-256、字节数、行数和二进制标记到 .dieci/bindings.json。",
+      "parentId": "ann-3e8d05b6361d",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:39.8315018Z",
+      "updatedAt": "2026-12-28T11:00:39.8315018Z"
+    },
+    {
+      "id": "ann-e15af1ebe5d1",
+      "kind": "module",
+      "title": "只读查看界面",
+      "statement": "dieci ui 启动仅绑定回环地址的只读页面，显示注释树、正文、代码关系、统计与搜索。",
+      "parentId": "ann-3e8d05b6361d",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:39.9050662Z",
+      "updatedAt": "2026-12-28T11:00:39.9050662Z"
+    },
+    {
+      "id": "ann-ab2f0e9eb9aa",
+      "kind": "module",
+      "title": "CLI 入口",
+      "statement": "dieci 命令解析 init、annotate add/list、record、ui、version，并输出人读文本或 JSON。",
+      "parentId": "ann-3e8d05b6361d",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:39.9785106Z",
+      "updatedAt": "2026-12-28T11:00:39.9785106Z"
+    },
+    {
+      "id": "ann-335547eec12b",
+      "kind": "acceptance",
+      "title": "自动化验证",
+      "statement": "go test ./... 与 go vet ./... 覆盖并发、损坏保护、Git 收集、CLI、只读界面与数据约束。",
+      "parentId": "ann-3e8d05b6361d",
+      "status": "active",
+      "createdAt": "2026-12-28T11:00:40.0805767Z",
+      "updatedAt": "2026-12-28T11:00:40.0805767Z"
+    }
+  ]
+}
