@@ -1,13 +1,10 @@
-# 依赖
-node_modules/
+# Go build output
+/dieci
+/dieci.exe
+/dist/
 
-# 运行产物：在哪个目录跑 /dieci，哪个目录就会长出这些
-语义/
-叠词/
-*-剩余.txt
-提取记录.txt
-
-# 杂项
-.DS_Store
-Thumbs.db
-*.log
+# Local annotation store lock/temp files; annotations.json itself should be kept
+.dieci/annotations.lock
+.dieci/annotations-*.tmp
+.dieci/bindings.lock
+.dieci/bindings-*.tmp

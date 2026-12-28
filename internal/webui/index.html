@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dieci · 注释浏览</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --panel-2: #f0f2f5;
+      --line: #dfe3e8;
+      --text: #1c2430;
+      --muted: #657083;
+      --accent: #2457d6;
+      --accent-soft: #e9efff;
+      --code-bg: #eef1f5;
+      --danger: #b42318;
+      --radius: 10px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12161c;
+        --panel: #1a2029;
+        --panel-2: #222a35;
+        --line: #303a48;
+        --text: #e5eaf1;
+        --muted: #95a0b0;
+        --accent: #8ab4ff;
+        --accent-soft: #1f3156;
+        --code-bg: #11161d;
+        --danger: #ff8a80;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.65 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+      padding: 18px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 650; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stat b { color: var(--text); font-weight: 650; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 390px) minmax(0, 1fr);
+      height: calc(100vh - 75px);
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .search-box { padding: 12px; border-bottom: 1px solid var(--line); }
+    input[type="search"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 10px;
+      font: inherit;
+      outline: none;
+    }
+    input[type="search"]:focus { border-color: var(--accent); }
+    #tree { overflow: auto; padding: 8px 8px 24px; flex: 1; }
+    .node-children { margin-left: 13px; padding-left: 8px; border-left: 1px solid var(--line); }
+    .node-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      width: 100%;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      padding: 7px 8px;
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+    }
+    .node-row:hover { background: var(--panel-2); }
+    .node-row.selected { background: var(--accent-soft); }
+    .kind {
+      display: inline-block;
+      flex: none;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 18px;
+      font-weight: 600;
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+    .node-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .node-id { display: block; color: var(--muted); font-size: 11px; font-family: ui-monospace, Consolas, monospace; }
+    .badge {
+      flex: none;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 0 6px;
+      font-size: 11px;
+      line-height: 19px;
+    }
+    main { overflow: auto; padding: 26px clamp(20px, 4vw, 52px) 60px; min-width: 0; }
+    .empty {
+      max-width: 620px;
+      color: var(--muted);
+      padding-top: 12vh;
+    }
+    .empty h2 { color: var(--text); margin-bottom: 8px; }
+    .detail-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .detail-header h2 { margin: 0; font-size: 24px; line-height: 1.35; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin: 12px 0 22px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .meta code, .mono { font-family: ui-monospace, Consolas, monospace; }
+    .body {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      font-size: 15px;
+    }
+    .section { margin-top: 26px; }
+    .section h3 { font-size: 14px; margin: 0 0 10px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 4px 9px;
+      cursor: pointer;
+      font: inherit;
+      margin: 0 6px 6px 0;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .code-list { display: grid; gap: 10px; }
+    .code-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+    }
+    .code-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+    .path { font-family: ui-monospace, Consolas, monospace; font-weight: 600; overflow-wrap: anywhere; }
+    .relation {
+      font-size: 12px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 5px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+    .code-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 14px;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .hash { font-family: ui-monospace, Consolas, monospace; }
+    .readonly {
+      color: var(--muted);
+      font-size: 12px;
+      border-left: 2px solid var(--line);
+      padding-left: 9px;
+      margin-top: 30px;
+    }
+    .error { color: var(--danger); }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; height: auto; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
+      main { padding: 20px 16px 50px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>dieci 注释</h1>
+    <div class="sub">只读浏览 · 数据来自 .dieci/annotations.json 与 bindings.json</div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="layout">
+  <aside>
+    <div class="search-box">
+      <input id="search" type="search" placeholder="搜索注释、正文、文件路径或提交……" autocomplete="off">
+    </div>
+    <div id="tree"></div>
+  </aside>
+  <main id="detail"></main>
+</div>
+<script>
+const KIND = {
+  goal: '目标', module: '模块', requirement: '需求', constraint: '约束',
+  scenario: '场景', acceptance: '验收', decision: '决策', note: '说明'
+};
+const RELATION = {
+  implements: 'implements · 实现', supports: 'supports · 支持',
+  tests: 'tests · 测试', references: 'references · 参考'
+};
+const state = { data: null, selected: null, query: '' };
+const el = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[ch]));
+const shortHash = value => String(value || '').slice(0, 7);
+const byTime = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || a.id.localeCompare(b.id);
+const fmtTime = value => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('zh-CN');
+};
+
+function bindingsByAnnotation() {
+  const map = new Map();
+  for (const binding of state.data.bindings) {
+    if (!map.has(binding.annotationId)) map.set(binding.annotationId, []);
+    map.get(binding.annotationId).push(binding);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) =>
+      a.path.localeCompare(b.path) ||
+      b.createdAt.localeCompare(a.createdAt) ||
+      a.id.localeCompare(b.id));
+  }
+  return map;
+}
+
+function filteredVisible() {
+  const annotations = state.data.annotations;
+  const query = state.query.trim().toLowerCase();
+  if (!query) return new Set(annotations.map(item => item.id));
+  const matches = new Set();
+  const byId = new Map(annotations.map(item => [item.id, item]));
+  for (const annotation of annotations) {
+    const text = [annotation.id, annotation.title, annotation.statement, KIND[annotation.kind], annotation.status]
+      .join('\n').toLowerCase();
+    if (text.includes(query)) matches.add(annotation.id);
+  }
+  for (const binding of state.data.bindings) {
+    const text = [binding.path, binding.commitSha, binding.relation, RELATION[binding.relation], binding.annotationId]
+      .join('\n').toLowerCase();
+    if (text.includes(query)) matches.add(binding.annotationId);
+  }
+  const visible = new Set();
+  for (const id of matches) {
+    let cursor = byId.get(id);
+    while (cursor && !visible.has(cursor.id)) {
+      visible.add(cursor.id);
+      cursor = cursor.parentId ? byId.get(cursor.parentId) : null;
+    }
+  }
+  return visible;
+}
+
+function renderStats(links) {
+  const total = state.data.annotations.length;
+  const linked = state.data.annotations.filter(item => links.has(item.id)).length;
+  el('stats').innerHTML = [
+    `<span class="stat">注释 <b>${total}</b></span>`,
+    `<span class="stat">有代码关系 <b>${linked}</b></span>`,
+    `<span class="stat">未关联代码 <b>${total - linked}</b></span>`,
+    `<span class="stat">代码关系 <b>${state.data.bindings.length}</b></span>`
+  ].join('');
+}
+
+function treeHTML(visible, links) {
+  const annotations = state.data.annotations.filter(item => visible.has(item.id));
+  if (!annotations.length) {
+    return '<div class="empty" style="padding:24px 14px;color:var(--muted)">没有匹配的注释。</div>';
+  }
+  const ids = new Set(annotations.map(item => item.id));
+  const children = new Map();
+  const roots = [];
+  for (const annotation of annotations.slice().sort(byTime)) {
+    if (annotation.parentId && ids.has(annotation.parentId) && annotation.parentId !== annotation.id) {
+      if (!children.has(annotation.parentId)) children.set(annotation.parentId, []);
+      children.get(annotation.parentId).push(annotation);
+    } else {
+      roots.push(annotation);
+    }
+  }
+  const renderNode = node => {
+    const codeCount = links.get(node.id)?.length || 0;
+    const selected = node.id === state.selected ? ' selected' : '';
+    const badge = codeCount ? `<span class="badge" title="${codeCount} 条代码关系">${codeCount}</span>` : '';
+    const kids = (children.get(node.id) || []).map(renderNode).join('');
+    return `<div class="node">
+      <button class="node-row${selected}" data-id="${esc(node.id)}">
+        <span class="kind">${esc(KIND[node.kind] || node.kind)}</span>
+        <span class="node-title">${esc(node.title)}<span class="node-id">${esc(node.id)}</span></span>
+        ${badge}
+      </button>
+      ${kids ? `<div class="node-children">${kids}</div>` : ''}
+    </div>`;
+  };
+  return roots.map(renderNode).join('');
+}
+
+function renderTree() {
+  const links = bindingsByAnnotation();
+  const visible = filteredVisible();
+  if (!visible.size) {
+    state.selected = null;
+  } else if (!state.selected || !visible.has(state.selected)) {
+    const annotations = state.data.annotations.filter(item => visible.has(item.id)).sort(byTime);
+    state.selected = annotations[0]?.id || null;
+  }
+  el('tree').innerHTML = treeHTML(visible, links);
+  renderDetail(links);
+}
+
+function renderDetail(links) {
+  const byId = new Map(state.data.annotations.map(item => [item.id, item]));
+  const current = state.selected ? byId.get(state.selected) : null;
+  if (!current) {
+    el('detail').innerHTML = `<div class="empty">
+      <h2>还没有可查看的注释</h2>
+      <p>先运行 <span class="mono">dieci init</span>，再用 <span class="mono">dieci annotate add</span> 写入注释。</p>
+    </div>`;
+    return;
+  }
+  const parent = current.parentId ? byId.get(current.parentId) : null;
+  const children = state.data.annotations.filter(item => item.parentId === current.id).sort(byTime);
+  const currentLinks = links.get(current.id) || [];
+  const parentHTML = parent
+    ? `<div class="section"><h3>上级</h3><button class="chip" data-jump="${esc(parent.id)}">[${esc(KIND[parent.kind] || parent.kind)}] ${esc(parent.title)}</button></div>`
+    : '';
+  const childrenHTML = children.length
+    ? `<div class="section"><h3>下级（${children.length}）</h3>${children.map(child =>
+        `<button class="chip" data-jump="${esc(child.id)}">[${esc(KIND[child.kind] || child.kind)}] ${esc(child.title)}</button>`
+      ).join('')}</div>`
+    : '';
+  const codeHTML = currentLinks.length
+    ? `<div class="section"><h3>代码关系（${currentLinks.length}）</h3><div class="code-list">${currentLinks.map(binding => {
+        const size = binding.binary ? '二进制' : `${binding.lineCount ?? 0} 行`;
+        return `<div class="code-card">
+          <div class="code-top">
+            <span class="path">${esc(binding.path)}</span>
+            <span class="relation">${esc(RELATION[binding.relation] || binding.relation)}</span>
+          </div>
+          <div class="code-meta">
+            <span title="${esc(binding.commitSha)}">提交 <span class="mono">${esc(shortHash(binding.commitSha))}</span></span>
+            <span>${esc(size)} · ${binding.byteLen} 字节</span>
+            <span title="${esc(binding.contentSha256)}">内容哈希 <span class="hash">${esc(binding.contentSha256.slice(0, 12))}…</span></span>
+            <span>${esc(fmtTime(binding.createdAt))}</span>
+          </div>
+          <div class="code-meta"><span class="hash">${esc(binding.id)}</span></div>
+        </div>`;
+      }).join('')}</div></div>`
+    : `<div class="section"><h3>代码关系</h3><div class="empty" style="padding:0">
+        尚未关联代码。运行 <span class="mono">dieci record --annotation ${esc(current.id)} --file &lt;path&gt;</span> 收集。
+      </div></div>`;
+  el('detail').innerHTML = `
+    <div class="detail-header">
+      <span class="kind">${esc(KIND[current.kind] || current.kind)}</span>
+      <h2>${esc(current.title)}</h2>
+    </div>
+    <div class="meta">
+      <span>ID <span class="mono">${esc(current.id)}</span></span>
+      <span>状态 ${esc(current.status)}</span>
+      <span>创建 ${esc(fmtTime(current.createdAt))}</span>
+      <span>更新 ${esc(fmtTime(current.updatedAt))}</span>
+    </div>
+    <div class="body">${esc(current.statement)}</div>
+    ${parentHTML}
+    ${childrenHTML}
+    ${codeHTML}
+    <div class="readonly">只读界面：这里不修改注释，也不执行代码绑定。写入请使用 dieci CLI。</div>
+  `;
+}
+
+async function boot() {
+  try {
+    const response = await fetch('/api/data', { cache: 'no-store' });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+    state.data = { annotations: body.annotations || [], bindings: body.bindings || [] };
+    const links = bindingsByAnnotation();
+    renderStats(links);
+    renderTree();
+    el('search').addEventListener('input', event => {
+      state.query = event.target.value;
+      renderTree();
+    });
+    el('tree').addEventListener('click', event => {
+      const button = event.target.closest('[data-id]');
+      if (!button) return;
+      state.selected = button.dataset.id;
+      renderTree();
+    });
+    el('detail').addEventListener('click', event => {
+      const button = event.target.closest('[data-jump]');
+      if (!button) return;
+      state.selected = button.dataset.jump;
+      state.query = '';
+      el('search').value = '';
+      renderTree();
+    });
+  } catch (error) {
+    el('tree').innerHTML = '';
+    el('detail').innerHTML = `<div class="empty"><h2 class="error">无法读取数据</h2>
+      <p>${esc(error.message)}</p>
+      <p>请确认已在项目根目录运行 <span class="mono">dieci init</span> 并写入注释，然后重启本命令。</p>
+    </div>`;
+  }
+}
+boot();
+</script>
+</body>
+</html>
