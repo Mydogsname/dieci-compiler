@@ -277,7 +277,9 @@ dieci verify --base github/master --json
 - `allowPartialReview`：关闭后只接受 `consistent`。
 - 当前检查条件是固定规则，配置只负责开关和范围；以后可以继续增加。
 
-在 GitHub 上，`.github/workflows/verify.yml` 会在 Pull Request 上执行测试、`go vet`、构建和 `dieci verify`。其中合并前检查使用基线提交构建的 dieci 和基线提交中的检查条件，避免通过 Pull Request 修改校验程序或检查条件。要真正强制使用，还需要 GitHub 仓库管理员把 `dieci merge check` 设为必须通过的检查，并禁止直接推送到 `master`。
+在 GitHub 上，`.github/workflows/verify.yml` 会在 Pull Request 上执行测试、`go vet`、构建和 `dieci verify`。其中合并前检查使用基线提交构建的 dieci 和基线提交中的检查条件，避免通过 Pull Request 修改校验程序或检查条件。
+
+本仓库的 `master` 已配置 GitHub 合并限制：必须通过 Pull Request；必须让 `dieci merge check` 成功；合并前分支必须与最新的 `master` 保持一致；禁止强制推送和删除分支；管理员也不能绕过。这个限制不要求人工批准，语义评审仍由 AI 通过 CLI 提交。Fork 或把仓库复制到别处时，需要在对应的 GitHub 仓库中重新配置这些限制。
 
 ### 只读界面
 

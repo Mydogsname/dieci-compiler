@@ -42,6 +42,7 @@
 10. **不要处理 Git commit 作为关系数据。** `verify` 只用 Git diff 取改动范围，不在 `.dieci` 中保存 commit。
 11. **人侧页面只读。** 不要通过网页或 HTML 反推接口；AI 使用 `--json` 和专用命令。
 12. **不要声称未实现的能力。**
+13. **不要绕过 GitHub 合并限制。** 修改通过 Pull Request 提交，等待 `dieci merge check` 成功后再合并；不要直接推送或强制推送 `master`。
 
 ## 标准流程
 
@@ -53,6 +54,7 @@
 4. 用 `check --json` 看哪些片段已过期。
 5. 用 `review prompt` 生成评审输入，阅读代码，提交新的语义评审。
 6. 用 `verify --base <基线> --json` 做合并前检查。
+7. 通过 Pull Request 提交，等待 `dieci merge check` 成功；不要直接推送到 `master`。
 
 ### 只改描述
 
