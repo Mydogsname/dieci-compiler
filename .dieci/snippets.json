@@ -1135,6 +1135,11 @@
           "logicId": "ann-c52dffff8068",
           "relation": "supports",
           "createdAt": "2026-12-30T02:30:52.5283603Z"
+        },
+        {
+          "logicId": "ann-e676044c41ff",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:40:24.1274762Z"
         }
       ]
     },
@@ -1905,6 +1910,125 @@
           "logicId": "ann-70e759dd6dcf",
           "relation": "tests",
           "createdAt": "2026-12-30T07:08:04.1162091Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-ac05e57206da",
+      "filePath": "internal/annotations/model.go",
+      "language": "go",
+      "startLine": 16,
+      "endLine": 24,
+      "codeText": "const (\n\tSchemaVersion = 3\n\tStoreDir      = \".dieci\"\n\tStoreFileName = \"annotations.json\"\n)\n\nvar ErrNotInitialized = errors.New(\"尚未初始化代码逻辑库，请先运行 dieci init\")\n\nvar kinds = []string{\"logic\"}",
+      "codeHash": "4b52c5732adc390fae0507b7dd472e7478f74abb8c22ca6320fe05c3b70b84af",
+      "capturedAt": "2026-12-30T08:40:23.2199237Z",
+      "logics": [
+        {
+          "logicId": "ann-eaecf35f589e",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:40:23.2199237Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-bd7c9cb59553",
+      "filePath": "internal/annotations/store.go",
+      "language": "go",
+      "startLine": 17,
+      "endLine": 40,
+      "codeText": "func readDocument(path string) (*Document, error) {\n\tdata, err := os.ReadFile(path)\n\tif err != nil {\n\t\tif errors.Is(err, os.ErrNotExist) {\n\t\t\treturn nil, ErrNotInitialized\n\t\t}\n\t\treturn nil, err\n\t}\n\tvar doc Document\n\tdecoder := json.NewDecoder(bytes.NewReader(data))\n\tdecoder.DisallowUnknownFields()\n\tif err := decoder.Decode(\u0026doc); err != nil {\n\t\treturn nil, fmt.Errorf(\"代码逻辑库不是合法 JSON：%w\", err)\n\t}\n\tvar trailing any\n\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\treturn nil, errors.New(\"代码逻辑库 JSON 后有多余内容\")\n\t}\n\tif err := validateDocument(\u0026doc); err != nil {\n\t\treturn nil, fmt.Errorf(\"代码逻辑库结构无效：%w\", err)\n\t}\n\tsortForOutput(doc.Annotations)\n\treturn \u0026doc, nil\n}",
+      "codeHash": "729543a5e32e5dcf6a35a69910d9f10a4555f17c0b43877a7cab7db21a68c7bb",
+      "capturedAt": "2026-12-30T08:40:25.0365372Z",
+      "logics": [
+        {
+          "logicId": "ann-e05fa053caf4",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:40:25.0365372Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-e6f316c6a735",
+      "filePath": "internal/snippets/check.go",
+      "language": "go",
+      "startLine": 40,
+      "endLine": 56,
+      "codeText": "// CheckAll 检查全部代码片段；只读取工作区，不修改代码片段库。\nfunc CheckAll(root string) ([]Check, error) {\n\tdoc, err := Load(root)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treturn CheckSnippets(root, doc.Snippets), nil\n}\n\n// CheckSnippets 逐个比较当前文件与已保存的代码片段。\nfunc CheckSnippets(root string, list []Snippet) []Check {\n\tchecks := make([]Check, 0, len(list))\n\tfor _, snippet := range list {\n\t\tchecks = append(checks, checkSnippet(root, snippet))\n\t}\n\treturn checks\n}",
+      "codeHash": "8a04c8b64eae60ea1a1886f6f85861dc204496e8d932ca7dc08e90de3bca031c",
+      "capturedAt": "2026-12-30T08:40:25.9849652Z",
+      "logics": [
+        {
+          "logicId": "ann-959f7de66bab",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:40:25.9849652Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-cb747ef2dc98",
+      "filePath": "internal/annotations/model.go",
+      "language": "go",
+      "startLine": 24,
+      "endLine": 24,
+      "codeText": "var kinds = []string{\"logic\"}",
+      "codeHash": "123ce03161bc773701175485005ccb3f316fbdee914045ebd72ec16fe81c47e5",
+      "capturedAt": "2026-12-30T08:48:50.796981Z",
+      "logics": [
+        {
+          "logicId": "ann-975b3387820b",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:48:50.796981Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-c6df88795da2",
+      "filePath": "internal/annotations/model.go",
+      "language": "go",
+      "startLine": 66,
+      "endLine": 73,
+      "codeText": "func IsKind(value string) bool {\n\tfor _, kind := range kinds {\n\t\tif kind == value {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n}",
+      "codeHash": "120105a6486ac60ce69b6646d0566f9e6b7fcba90ea85bcc5afdc12383923c5d",
+      "capturedAt": "2026-12-30T08:48:52.6898499Z",
+      "logics": [
+        {
+          "logicId": "ann-975b3387820b",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:48:52.6898499Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-704203daad75",
+      "filePath": "internal/snippets/record.go",
+      "language": "go",
+      "startLine": 55,
+      "endLine": 78,
+      "codeText": "func sliceCodeLines(data []byte, startLine, endLine int) (string, error) {\n\tif bytes.IndexByte(data, 0) \u003e= 0 || !utf8.Valid(data) {\n\t\treturn \"\", errors.New(\"文件不是可读取的文本代码（二进制或不支持的编码）\")\n\t}\n\ttext := string(data)\n\tlines := strings.Split(text, \"\\n\")\n\tif len(lines) \u003e 0 \u0026\u0026 lines[len(lines)-1] == \"\" {\n\t\tlines = lines[:len(lines)-1]\n\t}\n\tif len(lines) == 0 {\n\t\treturn \"\", errors.New(\"文件是空的\")\n\t}\n\tif startLine \u003c 1 || endLine \u003c startLine {\n\t\treturn \"\", fmt.Errorf(\"行范围不合法：%d-%d\", startLine, endLine)\n\t}\n\tif endLine \u003e len(lines) {\n\t\treturn \"\", fmt.Errorf(\"行范围超出文件：文件只有 %d 行，请求 %d-%d\", len(lines), startLine, endLine)\n\t}\n\tcode := strings.Join(lines[startLine-1:endLine], \"\\n\")\n\tif strings.TrimSpace(code) == \"\" {\n\t\treturn \"\", errors.New(\"选中的代码片段为空，不能入库\")\n\t}\n\treturn code, nil\n}",
+      "codeHash": "17ce960eab9c5e651416373cbbd190ffbdd4a5b5d73e69ce93fa3050decb4a70",
+      "capturedAt": "2026-12-30T08:48:54.4079706Z",
+      "logics": [
+        {
+          "logicId": "ann-7fcc734aecf7",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:48:54.4079706Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-e68d999515c2",
+      "filePath": "internal/snippets/model.go",
+      "language": "go",
+      "startLine": 13,
+      "endLine": 17,
+      "codeText": "const (\n\tSchemaVersion = 2\n\tStoreDir      = \".dieci\"\n\tFileName      = \"snippets.json\"\n)",
+      "codeHash": "2187f63aec379c0452e4aae701d33416e6e01b9ae9792762c8fd7a55169daf21",
+      "capturedAt": "2026-12-30T08:48:56.141653Z",
+      "logics": [
+        {
+          "logicId": "ann-a80d34c5b12c",
+          "relation": "implements",
+          "createdAt": "2026-12-30T08:48:56.141653Z"
         }
       ]
     }
