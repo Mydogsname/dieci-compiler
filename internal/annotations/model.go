@@ -1,6 +1,8 @@
 package annotations
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -71,6 +73,13 @@ func IsKind(value string) bool {
 }
 
 func IsLogic(kind string) bool { return kind == "logic" }
+
+// ContentHash 标识代码逻辑描述的内容版本，用于绑定语义评审和判断失效。
+func ContentHash(annotation Annotation) string {
+	sum := sha256.Sum256([]byte("logic-v1\x00" + annotation.ID + "\x00" +
+		annotation.Title + "\x00" + annotation.Statement))
+	return hex.EncodeToString(sum[:])
+}
 
 func KindLabel(kind string) string {
 	if label, ok := kindLabels[kind]; ok {

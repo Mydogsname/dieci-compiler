@@ -1,57 +1,64 @@
-# AI_README：给 AI 代理的操作约定
+# AI_README：给 AI 用户的操作约定
 
-这份文件写给需要**操作 dieci-compiler** 的 AI 或自动化代理。它说明如何调用工具、输出如何解释、哪些行为不能做。
+这份文件写给需要**操作 dieci-compiler** 的 AI 或自动化代理。它说明如何调用工具、如何读写评审、检查结果如何解释，以及哪些行为不能做。
 
 > 如果你只是要理解或修改业务代码，请直接读最新源码、测试和项目规则。`.dieci` 和本文件都不是最新代码的替代品，也不是写代码时优先查阅的上下文库。
 
-## 工具做什么
+## 谁是用户
 
-dieci 用一条代码逻辑描述说明“这段代码在什么条件下做什么”，再用一个代码片段保存实际代码、文件位置、行范围、语言、SHA-256 和采集时间，并建立两者之间的关系。
+- **AI 用户**通过 CLI 和 JSON 使用完整能力：写代码逻辑、采集代码片段、修改描述、检查漂移、提交语义评审、运行合并前检查。
+- **人用户**通过本地只读页面查看：代码逻辑、代码片段、漂移状态、语义评审和证据。页面不提供写入或审批操作。
+- 本文档是 AI 入口的约定，不是人类 README 的复制品。
 
-- `annotate add`：写代码逻辑描述；
-- `record`：采集真实代码并关联代码逻辑；
-- `annotate list`：读取代码逻辑和关系；
-- `ui`：给人看的只读本地页面。
+## 当前能力
 
-它当前不做语义判断，也不判断旧片段对应的代码现在是否已经变化。
+```text
+代码逻辑描述（kind=logic）
+    ├── 代码片段（真实 codeText、路径、行号、SHA-256、采集时间）
+    └── 语义评审（向下核对：描述 ↔ 当前代码片段）
+```
+
+- `annotate add`：写代码逻辑描述。
+- `annotate update`：修改描述，保留 ID 和创建时间；旧评审随之失效。
+- `record`：采集当前工作区真实代码并关联代码逻辑。
+- `check`：检查已保存代码片段是否仍匹配当前文件。
+- `review prompt` / `review add` / `review list`：生成评审输入、提交评审、查看评审状态。
+- `verify`：比较 Git 基线到当前 HEAD 的改动，执行合并前检查。
+- `ui`：人看的只读展示页。
+
+当前**没有**实现：业务注释和向上语义核对、自动调用模型、删除接口、网页写入、Git hook。
 
 ## 先读：硬规则
 
-1. **源码、测试和业务规则是依据。** 工具保存的是某个时刻的代码逻辑描述和代码快照，不是实时真相。
-2. **当前只支持两层：** 代码逻辑描述（`kind=logic`）和代码片段。业务注释已移除，语义核对和漂移检测还没有实现。
-3. **结构关联不等于语义一致。** `implements`、`supports`、`tests`、`references` 只表示已经建立关联。
-4. **不要直接编辑 `.dieci` 下的 JSON。** 写入必须通过 CLI，以保留校验、文件锁、原子写入和哈希核对。
-5. **代码逻辑描述写可观察行为。** 写清条件、输入输出、状态变化、副作用、异常和边界；不写业务动机，也不复述语法。
-6. **代码改了就重新采集。** 旧片段不会自动跟随文件变化，当前没有自动漂移检测；维护 `.dieci` 时要重新读取真实文件并执行 `record`。
-7. **每个代码片段至少关联一条代码逻辑描述。** 代码逻辑可以先存在但没有片段，页面会标出未关联。
-8. **不处理 Git commit。** 不要求文件已提交，也不读取或保存 commit。
-9. **不要使用旧参数和旧类型。** `feature`、`--feature`、`--parent`、业务类型和旧 schema 均不再接受。
-10. **不要声称未实现的能力。** 当前没有语义评审、一致性结论、矛盾检测、自动过期标红、编辑或删除功能。
-
-## 什么时候使用
-
-适合：
-
-- 用户要求维护或采集 `.dieci` 数据；
-- 需要把一段代码登记为代码逻辑并关联真实代码片段；
-- 需要读取已有代码逻辑和片段关系，作为后续审查的输入；
-- 需要启动只读界面给人查看。
-
-不适合：
-
-- 代替读取源码或运行测试来修改代码；
-- 把未核对的描述当成业务规则或实现结论；
-- 直接把 `annotations.json`、`snippets.json` 当作可自由改写的配置文件；
-- 在没有代码片段证据的情况下判断“语义一致”。
+1. **源码、测试和业务规则是依据。** 代码逻辑和代码片段只是某个时刻的记录。
+2. **结构关联不等于语义一致。** `implements`、`supports`、`tests`、`references` 只表示已经建立关联。
+3. **不要直接编辑 `.dieci` 下的 JSON。** 写入必须通过 CLI，保留校验、锁、原子写入和哈希核对。
+4. **代码逻辑描述写可观察行为。** 写清条件、输入输出、状态变化、副作用、异常和边界；不写业务动机，也不复述语法。
+5. **代码片段必须来自当前文件的实际行范围。** 使用 1 开始的行号，含首尾。
+6. **代码改了就重新采集。** 旧片段保留为历史；`record` 不会自动更新它们。
+7. **每个代码片段至少关联一条代码逻辑。**
+8. **语义评审只能使用当前仍然新鲜的关联片段作为目标。** 已过期片段是历史，不是当前代码证据。
+9. **内容或代码变化后旧评审自动失效。** 不要把旧评审继续当成当前结论。
+10. **不要处理 Git commit 作为关系数据。** `verify` 只用 Git diff 取改动范围，不在 `.dieci` 中保存 commit。
+11. **人侧页面只读。** 不要通过网页或 HTML 反推接口；AI 使用 `--json` 和专用命令。
+12. **不要声称未实现的能力。**
 
 ## 标准流程
 
-1. 先读真实文件，确定要描述的代码范围。
-2. 用完整句子写代码逻辑描述并保存。
-3. 读取实际起止行，采集真实代码片段并关联代码逻辑。
-4. 用 `--json` 检查结果，必要时打开只读页面确认。
-5. 代码改动后重新执行 `record`；旧片段会保留，代码变化会生成新片段。
-6. 向用户报告代码逻辑 ID、片段 ID、文件路径、起止行、关系类型、采集或复用结果，以及尚未完成的核对。
+### 新增或修改代码
+
+1. 直接读真实文件，修改代码。
+2. 写或更新代码逻辑描述（`annotate add` / `annotate update`）。
+3. 用 `record` 采集改动后的真实代码行范围。
+4. 用 `check --json` 看哪些片段已过期。
+5. 用 `review prompt` 生成评审输入，阅读代码，提交新的语义评审。
+6. 用 `verify --base <基线> --json` 做合并前检查。
+
+### 只改描述
+
+1. `annotate update` 更新标题或正文。
+2. 旧评审自动显示为待复核。
+3. 重新跑评审，再提交新的评审记录。
 
 ## 命令
 
@@ -63,7 +70,7 @@ dieci init
 
 创建 `.dieci/annotations.json`。重复执行保持已有内容；损坏或旧格式文件不会被覆盖。
 
-### 写代码逻辑描述
+### 写代码逻辑
 
 ```sh
 dieci annotate add \
@@ -73,18 +80,36 @@ dieci annotate add \
 ```
 
 - `--kind` 可省略，当前只支持 `logic`。
-- 没有父子层级，不要传 `--parent`。
+- 没有父子层级，`--parent` 不接受。
 - `--title` 最多 160 字符，`--body` 最多 20000 字符。
-- 也可以从 stdin 读取：
+- 可从 stdin 读取：
 
 ```sh
 echo '{"title":"校验订单金额","statement":"读取金额；小于等于零时返回 false，否则返回 true。"}' |
   dieci annotate add --from-json --json
 ```
 
-成功返回 JSON 中的 `logic` 对象是刚创建的代码逻辑。
+成功返回中的 `logic` 对象是刚创建的代码逻辑。
 
-### 采集真实代码片段
+### 修改代码逻辑
+
+```sh
+dieci annotate update --id ann-9e5025074d92 \
+  --title "校验订单金额" \
+  --body "读取金额；金额大于零时返回 true，否则返回 false。" \
+  --json
+```
+
+```sh
+echo '{"id":"ann-9e5025074d92","title":"新标题","statement":"新描述"}' |
+  dieci annotate update --from-json --json
+```
+
+- 保留 ID、类型、状态和创建时间；更新时间会改变。
+- 描述内容哈希会改变，旧评审自动失效。
+- ID 不存在、标题或正文为空、旧类型都会被拒绝。
+
+### 采集代码片段
 
 ```sh
 dieci record \
@@ -96,13 +121,15 @@ dieci record \
   --json
 ```
 
-- `--logic` 是 `kind=logic` 且状态为 `active` 的 ID；可重复，一次关联多条代码逻辑。
-- `--file` 必须是工作区相对路径，不能是绝对路径、包含 `..` 或指向 `.dieci` 内部文件。
-- `--start`、`--end` 从 1 开始，包含首尾；必须是非空、合法的文本范围。
-- `--relation`：`implements`（缺省）/ `supports` / `tests` / `references`。
-- 文件必须存在且是普通文件；二进制或非 UTF-8 文件会被拒绝。
+- `--logic` 必须是真实存在、`kind=logic` 且状态为 `active` 的代码逻辑；可重复。
+- `--file` 必须是工作区相对路径；拒绝绝对路径、`..`、`.dieci` 内部路径。
+- `--start`、`--end` 从 1 开始，含首尾。
+- 文件必须存在、是普通文件、可作为 UTF-8 文本读取；空片段和越界行范围被拒绝。
+- 关系：`implements`（缺省）、`supports`、`tests`、`references`。
+- 相同文件、行范围和代码哈希会复用旧片段并补充新的代码逻辑关系；重复关系幂等跳过。
+- 代码变化后即使行范围不变也生成新片段，旧片段保留。
 
-`record` 成功返回的关键字段：
+关键返回字段：
 
 ```json
 {
@@ -126,9 +153,6 @@ dieci record \
 }
 ```
 
-- 相同文件、行范围和代码哈希会复用旧片段，只补充新的代码逻辑关系；重复关系会被跳过。
-- 代码内容变化后，即使行范围不变也会生成新片段，旧片段和旧原文保留。
-
 ### 读取代码逻辑
 
 ```sh
@@ -136,79 +160,239 @@ dieci annotate list
 dieci annotate list --json
 ```
 
-`--json` 输出包含 `schemaVersion`、`annotations` 和 `snippets`。AI 应优先使用 `--json`，不要从终端文本或网页 DOM 反推结构。
+`--json` 输出包含 `schemaVersion`、`annotations`、`snippets`。AI 应优先使用 `--json`。
 
-### 只读界面
+### 检查代码是否漂移
 
 ```sh
-dieci ui
-dieci ui --addr 127.0.0.1:5000
+dieci check --json
 ```
 
-- 默认地址 `http://127.0.0.1:4173`。
-- 只能监听本机回环地址。
-- 只读，不提供写入、采集、审批或删除。
-- 当前有两个视图：代码逻辑列表和代码逻辑 → 代码片段的两列关系图。
+状态：
 
-## 数据约束
+- `fresh`：当前文件对应位置仍等于保存的代码；
+- `changed`：内容变了；
+- `moved`：同样内容出现在其他行；
+- `missing`：文件不存在；
+- `unreadable`：文件不是普通文件、无法读取或不是 UTF-8 文本。
+
+`check` 只读，不修改数据。全部 `fresh` 时退出码为 `0`；存在任何非 `fresh` 时退出码为 `1`。
+
+### 评审输入
+
+```sh
+dieci review prompt --logic ann-9e5025074d92
+```
+
+命令**总是输出 JSON**，成功时结构为：
+
+```json
+{
+  "ok": true,
+  "prompt": {
+    "direction": "down",
+    "logic": { "id": "ann-...", "title": "...", "statement": "...", "logicHash": "..." },
+    "snippets": [
+      {
+        "snippetId": "snip-...",
+        "filePath": "src/order.go",
+        "language": "go",
+        "startLine": 18,
+        "endLine": 24,
+        "codeText": "...",
+        "codeHash": "...",
+        "relation": "implements"
+      }
+    ],
+    "instructions": [ ... ]
+  }
+}
+```
+
+评审目标只包含该代码逻辑当前仍然新鲜的关联片段。没有当前可用片段时，命令失败。
+
+### 提交语义评审
+
+```sh
+dieci review add --from-json --json
+```
+
+stdin 是一个评审 JSON。最小结构：
+
+```json
+{
+  "direction": "down",
+  "logicId": "ann-...",
+  "logicHash": "来自 prompt.logic.logicHash",
+  "targets": [
+    { "snippetId": "snip-...", "codeHash": "来自 prompt.snippets 的 codeHash" }
+  ],
+  "reviewer": { "type": "ai", "name": "当前代理名称" },
+  "claims": [
+    {
+      "text": "金额大于零时返回 true。",
+      "status": "supported",
+      "evidence": [
+        { "snippetId": "snip-...", "startLine": 18, "endLine": 20 }
+      ]
+    }
+  ],
+  "missingBehaviors": [],
+  "summary": "可选总结"
+}
+```
+
+规则：
+
+- `targets` 必须恰好覆盖该代码逻辑当前所有新鲜关联片段；缺少或多了都拒绝。
+- `logicHash` 必须等于当前描述的内容哈希；描述变化后需重新获取 prompt。
+- `reviewer.type` 只能是 `ai` 或 `human`；`reviewer.name` 不能为空。
+- `claims` 至少一条，每条有 `text` 和 `status`。`status`：`supported`、`contradicted`、`insufficient`。
+- `supported`、`contradicted` 必须有至少一条证据；`insufficient` 可以没有证据。
+- 证据行号是**源文件的绝对行号**，必须落在目标片段的范围内。
+- 不需要提交 `quote`；`dieci` 会从真实代码片段截取并存入评审。
+- `missingBehaviors` 是“代码里有、描述里没写的重要行为”，每项必须有证据。
+- `verdict` 可省略，工具会计算；如果填写，必须与计算结果一致。
+
+结论计算：
+
+```text
+任意断言 contradictory                  → contradictory
+否则任意断言 insufficient              → insufficient
+否则 missingBehaviors 非空               → partial
+否则 claims 为空                          → insufficient
+否则                                      → consistent
+```
+
+成功返回：
+
+```json
+{
+  "ok": true,
+  "review": { "...": "完整评审记录" },
+  "path": ".dieci/reviews.json"
+}
+```
+
+### 查看语义评审
+
+```sh
+dieci review list
+dieci review list --logic ann-9e5025074d92 --json
+```
+
+每条评审附带：
+
+- `valid`：基于当前描述、目标片段和当前文件内容是否仍有效；
+- `reasons`：无效原因，例如“代码逻辑描述已变化”“目标代码片段已过期”；
+- `verdict`、`claims`、`evidence`、`reviewer`、`createdAt`。
+
+历史评审不删除；内容或代码变化后旧记录保留但 `valid` 为 `false`。AI 在判断当前一致性时只能使用有效的最新评审。
+
+### 合并前检查
+
+```sh
+dieci verify --base github/master --json
+```
+
+- `--base` 必填，可以是提交 SHA、分支或标签。
+- 命令比较 `base...HEAD` 的 Git diff；当前目录必须是 Git 仓库根目录。
+- Git 只用于取改动范围，不会写进 `.dieci` 数据。
+- 不自动修改任何数据。
+
+当前检查条件：
+
+1. 改动过的代码行（新增或修改的行）有没有被当前新的代码片段覆盖；
+2. 受影响逻辑有没有当前可用的代码片段；
+3. 受影响逻辑有没有有效且可接受的语义评审。
+
+“受影响逻辑”包括：
+
+- 关联的当前片段覆盖了改动行；
+- 描述内容相对基线发生变化或新增；
+- 代码逻辑关联的片段集合/哈希相对基线发生变化；
+- 关联的基线片段覆盖了被删除的代码行。
+
+评审可接受性：
+
+- `consistent` 始终可接受；
+- `partial` 由配置 `allowPartialReview` 决定，默认允许；
+- `contradictory`、`insufficient` 和已过期的评审不接受。
+
+配置默认读取 `.dieci/verify.json`，不存在时使用默认值。可以用 `--config <路径>` 指定。CI 会从基线提交构建校验程序并读取该配置，避免通过 PR 修改检查逻辑或检查条件。
+
+退出码：
+
+- `0`：检查通过；
+- `1`：有违规或运行错误；
+- `2`：参数用法错误。
+
+## 数据文件
 
 ### `.dieci/annotations.json`
 
-- `schemaVersion`：当前为 `3`。
-- `annotations` 数组中的每条记录：
-  - `id`：`ann-` 加 12 位十六进制；
-  - `kind`：只能是 `logic`；
-  - `title`、`statement`：非空；
-  - `status`：`active` 等有效状态；
-  - `createdAt`、`updatedAt`：RFC3339 时间。
-- 不接受 `parentId`、业务类型或旧版结构。
+- `schemaVersion` 当前为 `3`；
+- `kind` 只能是 `logic`；
+- 字段：`id`、`kind`、`title`、`statement`、`status`、`createdAt`、`updatedAt`；
+- 不接受 `parentId` 和旧业务类型。
 
 ### `.dieci/snippets.json`
 
-- `schemaVersion`：当前为 `2`。
-- 每个片段包含：`id`、`filePath`、`language`、`startLine`、`endLine`、`codeText`、`codeHash`、`capturedAt`、`logics`。
-- `codeHash` 是 `codeText` 的 SHA-256；读取时会核对。
-- `logics` 不能为空，每一项包含 `logicId`、`relation`、`createdAt`。
-- `logicId` 必须指向真实存在的 `kind=logic` 描述。
+- `schemaVersion` 当前为 `2`；
+- 字段：`id`、`filePath`、`language`、`startLine`、`endLine`、`codeText`、`codeHash`、`capturedAt`、`logics`；
+- 每个片段的 `logics` 非空；
+- `codeHash` 是 `codeText` 的 SHA-256。
+
+### `.dieci/reviews.json`
+
+- `schemaVersion` 当前为 `1`；
+- 保存不可变评审，包括 `logicId`、`logicHash`、`targets`、`reviewer`、`claims`、`missingBehaviors`、`verdict`、`createdAt`；
+- 证据带 `snippetId`、源文件绝对行范围以及与代码原文一致的 `quote`；
+- 旧评审靠内容哈希和当前目标重新判断失效，不删除历史。
+
+### `.dieci/verify.json`
+
+```json
+{
+  "schemaVersion": 1,
+  "exclude": [".dieci/", ".github/", "*.md"],
+  "requireReview": true,
+  "allowPartialReview": true
+}
+```
+
+- `exclude` 按路径或通配符跳过不属于源码的文件。
+- `requireReview` 关闭后，合并前检查不检查语义评审。
+- `allowPartialReview` 打开时，`partial` 评审可以通过；关闭后只接受 `consistent`。
+- 当前没有任意自定义脚本条件；检查条件是固定规则，配置只能开关现有条件。
 
 旧版数据不会自动迁移。发现旧格式时报告错误，不要自行删除或重写数据。
 
 ## 禁止事项
 
-- 不要直接用文件写入、脚本替换或格式化工具修改 `.dieci/*.json`。
-- 不要把旧代码片段当作当前代码证据；代码变化后先重新采集。
-- 不要将“已关联”写成“语义一致”或“已验证”。
-- 不要虚构代码片段、行范围、哈希、时间或代码逻辑 ID。
-- 不要创建当前不支持的注释类型，不要传旧参数。
-- 不要在未获授权时修改业务代码；采集和登记不应顺手改写源码。
-- 不要把只读界面当作写入接口。
-- 不要依赖未实现的功能（如自动过期、语义评审、删除、修改）。
+- 不要直接用脚本修改 `.dieci/*.json`。
+- 不要把旧代码片段当作当前代码证据。
+- 不要把“已关联”写成“语义一致”或“已验证”。
+- 不要虚构代码片段、行范围、哈希、时间或评审证据。
+- 不要在未获授权时修改业务代码。
+- 不要把只读页面当作写入接口。
+- 不要用 `--no-verify` 或修改检查配置来绕过合并前检查；如果条件确实有误，按流程修改并评审。
+- 不要把 `dieci verify` 的结果解释为证明了业务规则正确；它只证明当前数据满足已配置的检查条件。
 
-## 错误处理
+## 错误和汇报
 
-- 命令返回非零退出码时，必须读取错误并报告，不要忽略。
-- 业务校验失败通常返回 `1`；参数或子命令用法错误通常返回 `2`。
-- 不要用重试或重建文件来掩盖校验失败。
-- 出错时不要修改原数据；如果用户要求修复，先说明原因和影响范围。
-
-## 汇报格式
-
-完成一次操作后，至少说明：
-
-- 创建或复用了哪些代码逻辑和代码片段；
-- 代码逻辑 ID、片段 ID；
-- 文件路径和起止行；
-- 关系类型和关系建立时间；
-- 是否重新采集、是否跳过了重复关系；
-- 哪些检查没有做，尤其是漂移检测和语义核对。
+- 非零退出码必须读取错误并报告。
+- 工具错误不要通过重建 JSON 或忽略校验来掩盖。
+- 完成操作后至少报告：逻辑 ID、片段 ID、文件路径、行范围、关系、评审 ID 和结论、检查是否通过及剩余违规。
+- 没有做的检查要明确说没做，例如“业务语义尚未恢复，未做向上核对”。
 
 ## 当前没有做
 
-- 文件变化检测、自动标过期；
-- 代码逻辑描述 ↔ 代码片段的语义核对；
-- 业务注释恢复和业务语义向上的核对；
-- 修改、删除、审批、评审历史；
-- Git hook、CI 强制门禁、commit 关联；
-- 自动调用模型。
+- 业务注释、业务层级和向上语义核对；
+- 自动调用模型进行评审；
+- 页面上的编辑、采集、评审提交或审批；
+- 删除接口；
+- Git hook、常驻 Windows 服务；
+- 任何绕过人工确认或强制门禁的机制。
 
 这些能力实现后，本文件需要同步更新。

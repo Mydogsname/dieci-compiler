@@ -127,6 +127,71 @@ func TestOldBusinessSchemaIsRejected(t *testing.T) {
 	}
 }
 
+func TestUpdateLogicPreservesIdentityAndChangesVersion(t *testing.T) {
+	root := t.TempDir()
+	created, err := Add(root, AddInput{Title: "校验金额", Statement: "金额大于零时返回 true。"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeHash := ContentHash(created)
+	time.Sleep(2 * time.Millisecond)
+	updated, err := Update(root, created.ID, AddInput{
+		Title: "校验订单金额", Statement: "金额小于等于零时返回 false，大于零时返回 true。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.ID != created.ID || updated.Kind != "logic" || updated.Status != "active" ||
+		updated.CreatedAt != created.CreatedAt || updated.UpdatedAt == created.UpdatedAt {
+		t.Fatalf("identity or timing changed unexpectedly: created=%#v updated=%#v", created, updated)
+	}
+	if updated.Title != "校验订单金额" || !strings.Contains(updated.Statement, "小于等于零") {
+		t.Fatalf("content not updated: %#v", updated)
+	}
+	if ContentHash(updated) == beforeHash {
+		t.Fatal("content hash did not change")
+	}
+	doc, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Annotations) != 1 || doc.Annotations[0].Title != updated.Title {
+		t.Fatalf("store not updated: %#v", doc)
+	}
+}
+
+func TestUpdateRejectsMissingAndInvalidContent(t *testing.T) {
+	root := t.TempDir()
+	if _, _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	existing, err := Add(root, AddInput{Title: "校验金额", Statement: "金额大于零时返回 true。"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Update(root, "ann-missing", AddInput{Title: "x", Statement: "y"}); err == nil ||
+		!strings.Contains(err.Error(), "代码逻辑不存在") {
+		t.Fatalf("missing id accepted: %v", err)
+	}
+	before, err := os.ReadFile(StorePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Update(root, existing.ID, AddInput{Title: " ", Statement: "y"}); err == nil {
+		t.Fatal("blank title accepted")
+	}
+	if _, err := Update(root, existing.ID, AddInput{Kind: "goal", Title: "x", Statement: "y"}); err == nil {
+		t.Fatal("old kind accepted")
+	}
+	after, err := os.ReadFile(StorePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("invalid update modified annotations.json")
+	}
+}
+
 func TestMalformedStoreIsNeverOverwritten(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, StoreDir)

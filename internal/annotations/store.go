@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -209,6 +210,71 @@ func Add(root string, input AddInput) (Annotation, error) {
 		return Annotation{}, err
 	}
 	return added, nil
+}
+
+// Update 修改一条代码逻辑的标题和正文，保留编号、创建时间和状态。
+func Update(root, id string, input AddInput) (Annotation, error) {
+	abs, err := filepathAbs(root)
+	if err != nil {
+		return Annotation{}, err
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return Annotation{}, errors.New("代码逻辑 ID 不能为空")
+	}
+	normalized, err := normalizeInput(input)
+	if err != nil {
+		return Annotation{}, err
+	}
+	path := StorePath(abs)
+	var updated Annotation
+	err = withLock(abs, func() error {
+		doc, loadErr := readDocument(path)
+		if loadErr != nil {
+			return loadErr
+		}
+		index := -1
+		for i := range doc.Annotations {
+			if doc.Annotations[i].ID == id {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return fmt.Errorf("代码逻辑不存在：%s", id)
+		}
+		updated = doc.Annotations[index]
+		updated.Kind = normalized.Kind
+		updated.Title = normalized.Title
+		updated.Statement = normalized.Statement
+		updated.UpdatedAt = time.Now().UTC().Format(time.RFC3339Nano)
+		doc.Annotations[index] = updated
+		if validateErr := validateDocument(doc); validateErr != nil {
+			return validateErr
+		}
+		data, marshalErr := marshalDocument(doc)
+		if marshalErr != nil {
+			return marshalErr
+		}
+		if writeErr := writeAtomic(path, data); writeErr != nil {
+			return writeErr
+		}
+		check, checkErr := readDocument(path)
+		if checkErr != nil {
+			return fmt.Errorf("写入后复核失败：%w", checkErr)
+		}
+		for _, annotation := range check.Annotations {
+			if annotation.ID == updated.ID && annotation.Title == updated.Title &&
+				annotation.Statement == updated.Statement && annotation.UpdatedAt == updated.UpdatedAt {
+				return nil
+			}
+		}
+		return errors.New("写入后复核失败：代码逻辑更新未出现在文件中")
+	})
+	if err != nil {
+		return Annotation{}, err
+	}
+	return updated, nil
 }
 
 func Load(root string) (*Document, error) {

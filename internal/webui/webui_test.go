@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/reviews"
 	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
 
@@ -49,6 +50,27 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	prompt, err := reviews.BuildPrompt(root, logic.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reviews.Add(root, reviews.Input{
+		Direction: reviews.DirectionDown,
+		LogicID:   prompt.Logic.ID,
+		LogicHash: prompt.Logic.LogicHash,
+		Targets: []reviews.Target{{
+			SnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,
+		}},
+		Reviewer: reviews.Reviewer{Type: reviews.ReviewerAI, Name: "web-test"},
+		Claims: []reviews.ClaimInput{{
+			Text: "金额不大于零时返回错误。", Status: reviews.ClaimSupported,
+			Evidence: []reviews.EvidenceInput{{
+				SnippetID: prompt.Snippets[0].SnippetID, StartLine: 1, EndLine: 2,
+			}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(Handler(root))
 	defer server.Close()
 
@@ -59,8 +81,10 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 	html, _ := io.ReadAll(response.Body)
 	response.Body.Close()
 	if response.StatusCode != 200 || !strings.Contains(string(html), "dieci 代码逻辑") ||
-		!strings.Contains(string(html), "只读浏览") ||
+		!strings.Contains(string(html), "只读展示") ||
 		!strings.Contains(string(html), "关系图") ||
+		!strings.Contains(string(html), "语义评审") ||
+		!strings.Contains(string(html), "reviewPanelHTML") ||
 		!strings.Contains(string(html), "graphLayout") ||
 		strings.Contains(string(html), "commitSha") ||
 		strings.Contains(string(html), "业务注释") ||
@@ -84,8 +108,29 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 		data.Snippets[0].FilePath != "src/order.go" ||
 		len(data.Snippets[0].Logics) != 1 ||
 		data.Snippets[0].Logics[0].LogicID != logic.ID ||
-		!strings.Contains(data.Snippets[0].CodeText, "amount <= 0") {
+		!strings.Contains(data.Snippets[0].CodeText, "amount <= 0") ||
+		len(data.Checks) != 1 || data.Checks[0].Status != snippets.CheckFresh ||
+		len(data.Reviews) != 1 || !data.Reviews[0].Valid ||
+		data.Reviews[0].Verdict != reviews.VerdictConsistent {
 		t.Fatalf("unexpected API data: %#v", data)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, "src", "order.go"),
+		[]byte("if amount < 0 {\n    return error\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	response, err = http.Get(server.URL + "/api/data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var staleData payload
+	if err := json.NewDecoder(response.Body).Decode(&staleData); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(staleData.Checks) != 1 || staleData.Checks[0].Status != snippets.CheckChanged ||
+		len(staleData.Reviews) != 1 || staleData.Reviews[0].Valid {
+		t.Fatalf("API did not expose drift and stale review: %#v", staleData)
 	}
 
 	response, err = http.Get(server.URL + "/missing")

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "exclude": [
+    ".dieci/",
+    ".github/",
+    "vendor/",
+    "node_modules/",
+    "*.md",
+    ".gitignore",
+    "go.mod",
+    "go.sum",
+    "LICENSE"
+  ],
+  "requireReview": true,
+  "allowPartialReview": true
+}

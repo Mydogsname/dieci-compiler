@@ -8,3 +8,5 @@
 .dieci/annotations-*.tmp
 .dieci/snippets.lock
 .dieci/snippets-*.tmp
+.dieci/reviews.lock
+.dieci/reviews-*.tmp

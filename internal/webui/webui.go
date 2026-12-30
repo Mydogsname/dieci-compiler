@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/reviews"
 	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
 
@@ -20,6 +21,8 @@ type payload struct {
 	GeneratedAt string                   `json:"generatedAt"`
 	Annotations []annotations.Annotation `json:"annotations"`
 	Snippets    []snippets.Snippet       `json:"snippets"`
+	Reviews     []reviews.State          `json:"reviews"`
+	Checks      []snippets.Check         `json:"checks"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -68,10 +71,17 @@ func Handler(root string) http.Handler {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
+		reviewStates, err := reviews.ListStates(root, "")
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusOK, payload{
 			GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),
 			Annotations: doc.Annotations,
 			Snippets:    snippetDoc.Snippets,
+			Reviews:     reviewStates,
+			Checks:      snippets.CheckSnippets(root, snippetDoc.Snippets),
 		})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

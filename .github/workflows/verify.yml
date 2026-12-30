@@ -1,0 +1,74 @@
+name: dieci merge check
+
+on:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  merge-check:
+    name: dieci merge check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout pull request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Run tests
+        run: go test ./... -timeout 180s
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Build dieci
+        run: go build -trimpath -o dieci ./cmd/dieci
+
+      - name: Checkout base branch for trusted verifier
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted-base
+          fetch-depth: 1
+
+      - name: Build trusted verifier from the base branch
+        working-directory: trusted-base
+        run: go build -trimpath -o "$RUNNER_TEMP/dieci-verify" ./cmd/dieci
+
+      - name: Load trusted check conditions from the base branch
+        shell: bash
+        run: |
+          config="$GITHUB_WORKSPACE/trusted-base/.dieci/verify.json"
+          if [ -f "$config" ]; then
+            echo "DCI_VERIFY_CONFIG=$config" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run merge check
+        shell: bash
+        run: |
+          set -o pipefail
+          base="${{ github.event.pull_request.base.sha }}"
+          args=(verify --base "$base" --json)
+          if [ -n "${DCI_VERIFY_CONFIG:-}" ]; then
+            args+=(--config "$DCI_VERIFY_CONFIG")
+          fi
+          "$RUNNER_TEMP/dieci-verify" "${args[@]}" | tee verify-result.json
+
+      - name: Upload merge check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dieci-verify-result
+          path: verify-result.json
+          if-no-files-found: warn

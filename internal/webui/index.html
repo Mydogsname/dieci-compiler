@@ -18,6 +18,10 @@
       --code-bg: #eef1f5;
       --danger: #b42318;
       --ok: #0e8f6e;
+      --warn: #b45309;
+      --warn-soft: #fff4e5;
+      --danger-soft: #fdecea;
+      --ok-soft: #e7f7f1;
       --radius: 10px;
     }
     @media (prefers-color-scheme: dark) {
@@ -33,6 +37,10 @@
         --code-bg: #11161d;
         --danger: #ff8a80;
         --ok: #4fd1a8;
+        --warn: #fbbf24;
+        --warn-soft: #3a2a10;
+        --danger-soft: #3b1d1a;
+        --ok-soft: #12342a;
       }
     }
     * { box-sizing: border-box; }
@@ -154,6 +162,21 @@
       font-size: 11px;
       line-height: 19px;
     }
+    .tag {
+      display: inline-block;
+      white-space: nowrap;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      padding: 0 7px;
+      font-size: 10.5px;
+      line-height: 18px;
+    }
+    .tag.ok { border-color: transparent; color: var(--ok); background: var(--ok-soft); }
+    .tag.warn { border-color: transparent; color: var(--warn); background: var(--warn-soft); }
+    .tag.bad { border-color: transparent; color: var(--danger); background: var(--danger-soft); }
+    .tag.muted { border-color: transparent; }
     main { overflow: auto; padding: 26px clamp(20px, 4vw, 52px) 60px; min-width: 0; }
     .empty {
       max-width: 660px;
@@ -212,6 +235,8 @@
       border-radius: var(--radius);
       padding: 13px 15px;
     }
+    .code-card.drift-changed, .code-card.drift-missing, .code-card.drift-unreadable { border-color: var(--danger); }
+    .code-card.drift-moved { border-color: var(--warn); }
     .code-block {
       margin: 10px 0;
       padding: 12px 14px;
@@ -242,6 +267,48 @@
       overflow-wrap: anywhere;
     }
     .hash { font-family: ui-monospace, Consolas, monospace; }
+    .review-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .review-card.stale { border-color: var(--warn); }
+    .review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .review-meta, .review-history, .review-old { color: var(--muted); font-size: 12px; }
+    .review-reasons {
+      margin-top: 11px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: 12px;
+    }
+    .review-summary { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .review-subsection { margin-top: 16px; }
+    .review-subsection h4 { margin: 0 0 8px; font-size: 13px; }
+    .review-empty { color: var(--muted); }
+    .claim-list { display: grid; gap: 8px; }
+    .claim {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: var(--bg);
+    }
+    .claim-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px; }
+    .claim-text { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+    .evidence { margin-top: 7px; }
+    .evidence-head { display: flex; flex-wrap: wrap; gap: 5px 10px; color: var(--muted); font-size: 11px; }
+    .evidence-quote {
+      margin: 4px 0 0;
+      padding: 7px 9px;
+      background: var(--code-bg);
+      border-radius: 6px;
+      font: 11.5px/1.5 ui-monospace, Consolas, monospace;
+      white-space: pre;
+      overflow: auto;
+      max-height: 150px;
+    }
     .readonly {
       color: var(--muted);
       font-size: 12px;
@@ -294,6 +361,10 @@
     .graph-node:hover, .graph-node.selected { border-color: var(--accent); }
     .graph-node.logic-node { background: var(--accent-soft); border-left-color: var(--accent); }
     .graph-node.snippet-node { border-left-color: var(--ok); }
+    .graph-node.snippet-node.drift-changed,
+    .graph-node.snippet-node.drift-missing,
+    .graph-node.snippet-node.drift-unreadable { border-left-color: var(--danger); }
+    .graph-node.snippet-node.drift-moved { border-left-color: var(--warn); }
     .graph-node-kind { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
     .graph-node-title {
       font-size: 13px;
@@ -334,7 +405,7 @@
 <header>
   <div>
     <h1>dieci 代码逻辑</h1>
-    <div class="sub">只读浏览 · 代码逻辑描述来自 annotations.json，真实代码片段来自 snippets.json</div>
+    <div class="sub">只读展示 · AI 用户通过 dieci CLI 写入；页面显示代码逻辑、代码片段、漂移和评审结果</div>
   </div>
   <div class="header-right">
     <div class="view-tabs" id="viewTabs">
@@ -361,6 +432,24 @@ const RELATION = {
 };
 const RELATION_SHORT = {
   implements: '实现', supports: '支持', tests: '测试', references: '参考'
+};
+const CHECK_LABEL = {
+  fresh: '快照匹配', changed: '代码已变化', moved: '代码位置已移动',
+  missing: '文件缺失', unreadable: '无法读取'
+};
+const CHECK_CLASS = {
+  fresh: 'ok', changed: 'bad', moved: 'warn', missing: 'bad', unreadable: 'bad'
+};
+const VERDICT = {
+  consistent: { label: '一致', className: 'ok' },
+  partial: { label: '部分一致', className: 'warn' },
+  contradictory: { label: '有矛盾', className: 'bad' },
+  insufficient: { label: '证据不足', className: 'warn' }
+};
+const CLAIM_STATUS = {
+  supported: { label: '有证据', className: 'ok' },
+  contradicted: { label: '与代码矛盾', className: 'bad' },
+  insufficient: { label: '证据不足', className: 'warn' }
 };
 const state = { data: null, selected: null, query: '', view: 'detail', graphSnippet: null };
 const el = id => document.getElementById(id);
@@ -410,6 +499,105 @@ function orderedLogics() {
   });
 }
 
+function checksBySnippet() {
+  return new Map((state.data.checks || []).map(check => [check.snippetId, check]));
+}
+
+function reviewsByLogic() {
+  const map = new Map();
+  for (const review of state.data.reviews || []) {
+    if (!map.has(review.logicId)) map.set(review.logicId, []);
+    map.get(review.logicId).push(review);
+  }
+  const timestamp = review => {
+    const value = new Date(review.createdAt).getTime();
+    return Number.isNaN(value) ? 0 : value;
+  };
+  for (const list of map.values()) {
+    list.sort((a, b) => timestamp(a) - timestamp(b) || String(a.id).localeCompare(String(b.id)));
+  }
+  return map;
+}
+
+function latestReviews() {
+  const map = new Map();
+  for (const [logicId, list] of reviewsByLogic()) map.set(logicId, list[list.length - 1]);
+  return map;
+}
+
+function reviewTag(review) {
+  if (!review) return '<span class="tag muted">未评审</span>';
+  if (!review.valid) return '<span class="tag warn">待复核</span>';
+  const verdict = VERDICT[review.verdict] || { label: review.verdict, className: 'muted' };
+  return `<span class="tag ${verdict.className}">${esc(verdict.label)}</span>`;
+}
+
+function evidenceHTML(evidence, snippetByID) {
+  if (!evidence || !evidence.length) return '';
+  return evidence.map(item => {
+    const snippet = snippetByID.get(item.snippetId);
+    const location = snippet
+      ? `${snippet.filePath}:${item.startLine}-${item.endLine}`
+      : `${item.snippetId}:${item.startLine}-${item.endLine}`;
+    return `<div class="evidence">
+      <div class="evidence-head">
+        <span class="path">${esc(location)}</span>
+        <span class="hash">${esc(item.snippetId)}</span>
+      </div>
+      <pre class="evidence-quote">${esc(item.quote)}</pre>
+    </div>`;
+  }).join('');
+}
+
+function reviewPanelHTML(review, historyCount, snippetByID) {
+  if (!review) {
+    return '<div class="review-empty">还没有语义评审。AI 可以通过 <span class="mono">dieci review prompt --logic &lt;ID&gt;</span> 获取输入，再用 <span class="mono">review add</span> 写入。</div>';
+  }
+  const verdict = VERDICT[review.verdict] || { label: review.verdict, className: 'muted' };
+  const stateClass = review.valid ? verdict.className : 'warn';
+  const stateLabel = review.valid ? verdict.label : '待复核';
+  const reviewer = review.reviewer || {};
+  const reviewerLabel = reviewer.type === 'ai' ? 'AI' : reviewer.type === 'human' ? '人' : (reviewer.type || '');
+  const reasons = (review.reasons || []).length
+    ? `<div class="review-reasons"><strong>待复核原因：</strong>${review.reasons.map(esc).join('；')}</div>`
+    : '';
+  const oldVerdict = review.valid
+    ? ''
+    : `<span class="review-old">上次结论：${esc(verdict.label)}</span>`;
+  const claims = (review.claims || []).map(claim => {
+    const status = CLAIM_STATUS[claim.status] || { label: claim.status, className: 'muted' };
+    return `<div class="claim">
+      <div class="claim-head">
+        <span class="tag ${status.className}">${esc(status.label)}</span>
+        <div class="claim-text">${esc(claim.text)}</div>
+      </div>
+      ${evidenceHTML(claim.evidence, snippetByID)}
+    </div>`;
+  }).join('');
+  const missing = (review.missingBehaviors || []).map(item => {
+    return `<div class="claim">
+      <div class="claim-text">${esc(item.text)}</div>
+      ${evidenceHTML(item.evidence, snippetByID)}
+    </div>`;
+  }).join('');
+  const summary = review.summary ? `<div class="review-summary">${esc(review.summary)}</div>` : '';
+  const missingHTML = missing
+    ? `<div class="review-subsection"><h4>代码里有、描述没写的行为（${(review.missingBehaviors || []).length}）</h4><div class="claim-list">${missing}</div></div>`
+    : '';
+  return `<div class="review-card${review.valid ? '' : ' stale'}">
+    <div class="review-head">
+      <span class="tag ${stateClass}">${esc(stateLabel)}</span>
+      ${oldVerdict}
+      <span class="review-meta">${esc(reviewerLabel)}/${esc(reviewer.name || '')} · ${esc(fmtTime(review.createdAt))} · ${(review.targets || []).length} 个代码片段</span>
+    </div>
+    ${reasons}
+    ${summary}
+    <div class="review-subsection"><h4>逐条断言（${(review.claims || []).length}）</h4><div class="claim-list">${claims}</div></div>
+    ${missingHTML}
+    <div class="review-history">共 ${historyCount} 条评审记录，这里显示最近一条。内容或代码变化后，旧评审会显示为待复核。</div>
+  </div>`;
+}
+
 function filteredLogics() {
   const query = state.query.trim().toLowerCase();
   if (!query) return new Set(state.data.logics.map(item => item.id));
@@ -432,19 +620,32 @@ function filteredLogics() {
 }
 
 function renderStats() {
-  const links = linksByLogic();
   const total = state.data.logics.length;
-  const linked = state.data.logics.filter(item => links.has(item.id)).length;
+  const checks = state.data.checks || [];
+  const staleSnippets = checks.filter(check => check.status !== 'fresh').length;
+  const latest = latestReviews();
+  let reviewed = 0;
+  let staleReviews = 0;
+  for (const logic of state.data.logics) {
+    const review = latest.get(logic.id);
+    if (!review) continue;
+    if (review.valid) reviewed++;
+    else staleReviews++;
+  }
   el('stats').innerHTML = [
     `<span class="stat">代码逻辑 <b>${total}</b></span>`,
-    `<span class="stat">有代码片段 <b>${linked}</b></span>`,
-    `<span class="stat">未关联代码片段 <b>${total - linked}</b></span>`,
-    `<span class="stat">代码片段 <b>${state.data.snippets.length}</b></span>`
+    `<span class="stat">代码片段 <b>${state.data.snippets.length}</b></span>`,
+    `<span class="stat">片段过期 <b>${staleSnippets}</b></span>`,
+    `<span class="stat">已评审 <b>${reviewed}</b></span>`,
+    `<span class="stat">待复核 <b>${staleReviews}</b></span>`,
+    `<span class="stat">未评审 <b>${total - reviewed - staleReviews}</b></span>`
   ].join('');
 }
 
 function renderList() {
   const links = linksByLogic();
+  const checks = checksBySnippet();
+  const latest = latestReviews();
   const visible = filteredLogics();
   const ordered = orderedLogics().filter(item => visible.has(item.id));
   if (!visible.size) {
@@ -461,12 +662,16 @@ function renderList() {
       const location = first
         ? `${first.snippet.filePath}:${first.snippet.startLine}-${first.snippet.endLine}${items.length > 1 ? ' 等' : ''}`
         : '未关联代码片段';
+      const staleCount = items.filter(item =>
+        (checks.get(item.snippet.id)?.status || 'fresh') !== 'fresh').length;
       const selected = logic.id === state.selected ? ' selected' : '';
       return `<button type="button" class="logic-row${selected}" data-id="${esc(logic.id)}">
         <span class="logic-title">${esc(logic.title)}</span>
         <span class="logic-meta">
           <span class="mono">${esc(logic.id)}</span>
           <span class="badge">${items.length}</span>
+          ${reviewTag(latest.get(logic.id))}
+          ${staleCount ? `<span class="tag bad">过期片段 ${staleCount}</span>` : ''}
         </span>
         <span class="logic-location">${esc(location)}</span>
       </button>`;
@@ -486,13 +691,25 @@ function renderDetail() {
     return;
   }
   const items = linksByLogic().get(current.id) || [];
+  const checks = checksBySnippet();
+  const snippetByID = new Map(state.data.snippets.map(item => [item.id, item]));
+  const reviews = reviewsByLogic().get(current.id) || [];
+  const latest = reviews.length ? reviews[reviews.length - 1] : null;
   const snippetsHTML = items.length
     ? items.map(item => {
         const snippet = item.snippet;
-        return `<div class="code-card">
+        const check = checks.get(snippet.id);
+        const checkStatus = check?.status || 'fresh';
+        const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;
+        const checkClass = CHECK_CLASS[checkStatus] || 'muted';
+        const moved = check?.status === 'moved' && check.currentStartLine
+          ? `<span>当前位于 ${check.currentStartLine}-${check.currentEndLine} 行</span>`
+          : '';
+        return `<div class="code-card drift-${esc(checkStatus)}">
           <div class="code-top">
             <span class="path">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
             <span class="relation">${esc(RELATION[item.relation] || item.relation)}</span>
+            <span class="tag ${checkClass}" title="${esc(check?.message || '')}">${esc(checkLabel)}</span>
           </div>
           <pre class="code-block">${esc(snippet.codeText)}</pre>
           <div class="code-meta">
@@ -500,6 +717,7 @@ function renderDetail() {
             <span>采集 ${esc(fmtTime(snippet.capturedAt))}</span>
             <span>关联 ${esc(fmtTime(item.linkCreatedAt))}</span>
             <span title="${esc(snippet.codeHash)}">内容指纹 <span class="hash">${esc(snippet.codeHash.slice(0, 12))}…</span></span>
+            ${moved}
           </div>
           <div class="code-meta"><span class="hash">${esc(snippet.id)}</span></div>
         </div>`;
@@ -520,7 +738,8 @@ function renderDetail() {
     </div>
     <div class="body">${esc(current.statement)}</div>
     <div class="section"><h3>代码片段（${items.length}）</h3><div class="code-list">${snippetsHTML}</div></div>
-    <div class="readonly">只读界面：这里不修改代码逻辑，也不采集代码片段。写入请使用 dieci CLI。代码逻辑和代码片段之间的连线只表示已经建立关联，不代表语义核对已经完成。</div>
+    <div class="section"><h3>语义评审</h3>${reviewPanelHTML(latest, reviews.length, snippetByID)}</div>
+    <div class="readonly">只读界面：这里只展示代码逻辑、漂移检查和 AI 提交的语义评审。写入、采集和评审提交只能通过 dieci CLI。快照匹配不等于语义一致。</div>
   `;
 }
 
@@ -605,11 +824,14 @@ function graphNodeHTML(node) {
   const box = `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
   if (node.type === 'snippet') {
     const snippet = node.item;
+    const check = checksBySnippet().get(snippet.id);
+    const checkStatus = check?.status || 'fresh';
+    const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;
     const selected = state.graphSnippet === snippet.id ? ' selected' : '';
     const firstLine = String(snippet.codeText || '').split('\n')[0];
-    return `<button type="button" class="graph-node snippet-node${selected}" style="${box}"
+    return `<button type="button" class="graph-node snippet-node drift-${esc(checkStatus)}${selected}" style="${box}"
       data-graph-snippet="${esc(snippet.id)}" title="${esc(snippet.codeText)}">
-      <span class="graph-node-kind">代码片段 · ${(snippet.logics || []).length} 个代码逻辑</span>
+      <span class="graph-node-kind">代码片段 · ${(snippet.logics || []).length} 个代码逻辑 · ${esc(checkLabel)}</span>
       <span class="graph-node-title mono">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
       <span class="graph-node-code">${esc(firstLine)}</span>
       <span class="graph-node-sub">${esc(snippet.language)} · 采集 ${esc(fmtTime(snippet.capturedAt))}</span>
@@ -629,6 +851,10 @@ function graphSnippetDetailHTML() {
   if (!state.graphSnippet) return '';
   const snippet = state.data.snippets.find(item => item.id === state.graphSnippet);
   if (!snippet) return '';
+  const check = checksBySnippet().get(snippet.id);
+  const checkStatus = check?.status || 'fresh';
+  const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;
+  const checkClass = CHECK_CLASS[checkStatus] || 'muted';
   const byId = new Map(state.data.logics.map(item => [item.id, item]));
   const logics = (snippet.logics || []).map(link => {
     const logic = byId.get(link.logicId);
@@ -639,6 +865,7 @@ function graphSnippetDetailHTML() {
     <div class="code-top">
       <span class="path">${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}</span>
       <span class="relation">${esc(snippet.language)}</span>
+      <span class="tag ${checkClass}">${esc(checkLabel)}</span>
     </div>
     <pre class="code-block">${esc(snippet.codeText)}</pre>
     <div class="code-meta">
@@ -671,7 +898,7 @@ function renderGraph() {
     `<div class="graph-column-title" style="left:${column.x}px">${esc(column.title)}</div>`).join('');
   const nodes = layout.nodes.map(graphNodeHTML).join('');
   el('detail').innerHTML = `
-    <div class="graph-caption">从左到右：代码逻辑描述 → 代码片段。点击代码逻辑打开详细说明，点击代码片段查看完整代码。连线只表示已经建立关联，不代表语义核对已经完成。</div>
+    <div class="graph-caption">从左到右：代码逻辑描述 → 代码片段。点击代码逻辑打开详细说明，点击代码片段查看完整代码。连线只表示已建立关联；快照匹配和语义评审状态分别标注。</div>
     <div class="graph-scroll">
       <div class="graph-canvas" style="width:${layout.width}px;height:${layout.height}px">
         <svg class="graph-lines" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}" aria-hidden="true">${lines}</svg>
@@ -711,7 +938,12 @@ async function boot() {
     const response = await fetch('/api/data', { cache: 'no-store' });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
-    state.data = { logics: body.annotations || [], snippets: body.snippets || [] };
+    state.data = {
+      logics: body.annotations || [],
+      snippets: body.snippets || [],
+      reviews: body.reviews || [],
+      checks: body.checks || []
+    };
     state.view = window.location.hash === '#graph' ? 'graph' : 'detail';
     renderStats();
     setView(state.view, false);

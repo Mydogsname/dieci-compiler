@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/reviews"
+	"github.com/Mydogsname/dieci-compiler/internal/verify"
 )
 
 func run(t *testing.T, stdin string, args ...string) (int, string, string) {
@@ -248,5 +251,272 @@ func TestCLIRecordAndListCodeSnippets(t *testing.T) {
 		"--file", "src/order.go", "--start", "1", "--end", "99"); code != 1 ||
 		!strings.Contains(errOut, "行范围超出文件") {
 		t.Fatalf("out of range unexpected: %d %q", code, errOut)
+	}
+}
+
+func TestCLIUpdateLogic(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if code, _, errOut := run(t, "", "init"); code != 0 {
+		t.Fatalf("init failed: %s", errOut)
+	}
+	code, out, errOut := run(t, "", "annotate", "add",
+		"--title", "校验金额", "--body", "金额大于零时返回 true。", "--json")
+	if code != 0 {
+		t.Fatalf("add failed: %s", errOut)
+	}
+	var added addResult
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = run(t, "", "annotate", "update", "--id", added.Logic.ID,
+		"--title", "校验订单金额", "--body", "金额小于等于零时返回 false，否则返回 true。", "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("update failed: %d %q %q", code, out, errOut)
+	}
+	var updated addResult
+	if err := json.Unmarshal([]byte(out), &updated); err != nil {
+		t.Fatal(err)
+	}
+	if updated.Logic == nil || updated.Logic.ID != added.Logic.ID ||
+		updated.Logic.Title != "校验订单金额" ||
+		updated.Logic.CreatedAt != added.Logic.CreatedAt ||
+		updated.Logic.UpdatedAt == added.Logic.UpdatedAt {
+		t.Fatalf("unexpected updated logic: %#v", updated)
+	}
+	stdin := `{"id":"` + added.Logic.ID + `","title":"拒绝非正数","statement":"金额小于等于零时返回 false。"}`
+	code, out, errOut = run(t, stdin, "annotate", "update", "--from-json")
+	if code != 0 {
+		t.Fatalf("json update failed: %s", errOut)
+	}
+	if !strings.Contains(out, "代码逻辑已更新") {
+		t.Fatalf("unexpected text output: %q", out)
+	}
+	code, _, errOut = run(t, "", "annotate", "update", "--id", "ann-missing",
+		"--title", "x", "--body", "y")
+	if code != 1 || !strings.Contains(errOut, "代码逻辑不存在") {
+		t.Fatalf("missing update unexpected: %d %q", code, errOut)
+	}
+}
+
+func TestCLICheckReportsDrift(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("src", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join("src", "order.go")
+	if err := os.WriteFile(target, []byte("package order\n\nfunc validate(x int) bool {\n\treturn x > 0\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, "", "init"); code != 0 {
+		t.Fatalf("init failed: %s", errOut)
+	}
+	code, out, errOut := run(t, "", "annotate", "add", "--title", "校验金额", "--body", "金额大于零时返回 true。", "--json")
+	if code != 0 {
+		t.Fatalf("add failed: %s", errOut)
+	}
+	var added addResult
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, "", "record", "--logic", added.Logic.ID,
+		"--file", "src/order.go", "--start", "3", "--end", "5"); code != 0 {
+		t.Fatalf("record failed: %s", errOut)
+	}
+
+	code, out, errOut = run(t, "", "check", "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("fresh check failed: %d %q %q", code, out, errOut)
+	}
+	var checked checkResult
+	if err := json.Unmarshal([]byte(out), &checked); err != nil {
+		t.Fatal(err)
+	}
+	if !checked.OK || checked.Total != 1 || checked.Fresh != 1 || checked.Changed != 0 ||
+		checked.GeneratedAt == "" || len(checked.Checks) != 1 {
+		t.Fatalf("unexpected fresh check: %#v", checked)
+	}
+
+	if err := os.WriteFile(target, []byte("package order\n\nfunc validate(x int) bool {\n\treturn x >= 0\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = run(t, "", "check")
+	if code != 1 || !strings.Contains(out, "变化 1") || !strings.Contains(out, "[changed]") {
+		t.Fatalf("drift text check unexpected: %d %q %q", code, out, errOut)
+	}
+	code, out, errOut = run(t, "", "check", "--json")
+	if code != 1 {
+		t.Fatalf("drift json exit = %d, want 1: %q", code, errOut)
+	}
+	checked = checkResult{}
+	if err := json.Unmarshal([]byte(out), &checked); err != nil {
+		t.Fatal(err)
+	}
+	if !checked.OK || checked.Fresh != 0 || checked.Changed != 1 ||
+		len(checked.Checks) != 1 || checked.Checks[0].Status != "changed" {
+		t.Fatalf("unexpected drift check: %#v", checked)
+	}
+}
+
+func TestCLIReviewFlow(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("src", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("src", "order.go"),
+		[]byte("package order\n\nfunc validate(amount int) bool {\n\treturn amount > 0\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, "", "init"); code != 0 {
+		t.Fatalf("init failed: %s", errOut)
+	}
+	code, out, errOut := run(t, "", "annotate", "add",
+		"--title", "校验订单金额", "--body", "金额大于零时返回 true，否则返回 false。", "--json")
+	if code != 0 {
+		t.Fatalf("add failed: %s", errOut)
+	}
+	var added addResult
+	if err := json.Unmarshal([]byte(out), &added); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := run(t, "", "record", "--logic", added.Logic.ID,
+		"--file", "src/order.go", "--start", "3", "--end", "5"); code != 0 {
+		t.Fatalf("record failed: %s", errOut)
+	}
+
+	code, out, errOut = run(t, "", "review", "prompt", "--logic", added.Logic.ID)
+	if code != 0 || errOut != "" {
+		t.Fatalf("prompt failed: %d %q %q", code, out, errOut)
+	}
+	var promptResult reviewPromptResult
+	if err := json.Unmarshal([]byte(out), &promptResult); err != nil {
+		t.Fatal(err)
+	}
+	if !promptResult.OK || promptResult.Prompt == nil || len(promptResult.Prompt.Snippets) != 1 {
+		t.Fatalf("unexpected prompt: %#v", promptResult)
+	}
+	prompt := promptResult.Prompt
+	evidenceLine := prompt.Snippets[0].StartLine + 1
+	input := reviews.Input{
+		Direction: prompt.Direction,
+		LogicID:   prompt.Logic.ID,
+		LogicHash: prompt.Logic.LogicHash,
+		Targets: []reviews.Target{{
+			SnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,
+		}},
+		Reviewer: reviews.Reviewer{Type: reviews.ReviewerAI, Name: "cli-test"},
+		Claims: []reviews.ClaimInput{{
+			Text: "金额大于零时返回 true。", Status: reviews.ClaimSupported,
+			Evidence: []reviews.EvidenceInput{{
+				SnippetID: prompt.Snippets[0].SnippetID, StartLine: evidenceLine, EndLine: evidenceLine,
+			}},
+		}},
+	}
+	reviewJSON, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = run(t, string(reviewJSON), "review", "add", "--from-json", "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("review add failed: %d %q %q", code, out, errOut)
+	}
+	var addedReview reviewAddResult
+	if err := json.Unmarshal([]byte(out), &addedReview); err != nil {
+		t.Fatal(err)
+	}
+	if !addedReview.OK || addedReview.Review == nil || addedReview.Review.Verdict != reviews.VerdictConsistent ||
+		addedReview.Path != ".dieci/reviews.json" {
+		t.Fatalf("unexpected review add result: %#v", addedReview)
+	}
+
+	code, out, errOut = run(t, "", "review", "list", "--logic", added.Logic.ID, "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("review list failed: %d %q %q", code, out, errOut)
+	}
+	var listed reviewListResult
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if !listed.OK || listed.Total != 1 || listed.Valid != 1 || listed.Stale != 0 ||
+		len(listed.Reviews) != 1 || !listed.Reviews[0].Valid {
+		t.Fatalf("unexpected review list: %#v", listed)
+	}
+
+	code, out, errOut = run(t, "", "annotate", "update", "--id", added.Logic.ID,
+		"--title", "校验订单金额", "--body", "金额小于等于零时返回 false，否则返回 true。", "--json")
+	if code != 0 {
+		t.Fatalf("update failed: %s", errOut)
+	}
+	code, out, errOut = run(t, "", "review", "list", "--logic", added.Logic.ID, "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("review list after update failed: %d %q %q", code, out, errOut)
+	}
+	listed = reviewListResult{}
+	if err := json.Unmarshal([]byte(out), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if listed.Valid != 0 || listed.Stale != 1 || len(listed.Reviews) != 1 ||
+		listed.Reviews[0].Valid || !strings.Contains(strings.Join(listed.Reviews[0].Reasons, "；"), "代码逻辑描述已变化") {
+		t.Fatalf("update did not stale the review: %#v", listed)
+	}
+}
+
+func TestCLIVerify(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	t.Chdir(t.TempDir())
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("config", "user.name", "Dieci Test")
+	git("config", "user.email", "dieci@example.invalid")
+	git("config", "commit.gpgsign", "false")
+	git("config", "core.autocrlf", "false")
+	if code, _, errOut := run(t, "", "init"); code != 0 {
+		t.Fatalf("init failed: %s", errOut)
+	}
+	git("add", "-A")
+	git("commit", "-q", "-m", "base")
+
+	code, out, errOut := run(t, "", "verify", "--base", "HEAD", "--json")
+	if code != 0 || errOut != "" {
+		t.Fatalf("clean verify failed: %d %q %q", code, out, errOut)
+	}
+	var result verify.Result
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatal(err)
+	}
+	if !result.OK || result.ChangedFiles != 0 || len(result.Violations) != 0 {
+		t.Fatalf("unexpected clean verify result: %#v", result)
+	}
+
+	if err := os.MkdirAll("src", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join("src", "order.go"), []byte("package order\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "-A")
+	git("commit", "-q", "-m", "unrecorded code")
+	code, out, errOut = run(t, "", "verify", "--base", "HEAD~1", "--json")
+	if code != 1 {
+		t.Fatalf("unrecorded verify exit = %d, want 1: %q", code, errOut)
+	}
+	result = verify.Result{}
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.OK || result.ChangedFiles != 1 || len(result.Violations) == 0 ||
+		result.Violations[0].Condition != verify.ConditionChangedLinesUncovered {
+		t.Fatalf("unexpected failure result: %#v", result)
+	}
+
+	code, out, errOut = run(t, "", "verify", "--base", "not-a-base", "--json")
+	if code != 1 || !strings.Contains(out, `"ok": false`) || !strings.Contains(errOut, "基线不是有效提交") {
+		t.Fatalf("invalid base unexpected: %d %q %q", code, out, errOut)
 	}
 }
