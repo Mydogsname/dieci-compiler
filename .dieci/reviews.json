@@ -2424,6 +2424,2193 @@
       "verdict": "consistent",
       "summary": "合并前检查的测试覆盖通过、失败、条件配置和无效基线。",
       "createdAt": "2026-12-30T02:34:03.4858335Z"
+    },
+    {
+      "id": "rev-351a2faad0f4",
+      "direction": "down",
+      "logicId": "ann-00aec16a2ded",
+      "logicHash": "ad5e3c589b3eb746310fb7f1a544b045b573c2bd951c4897f6f5d48fb93da361",
+      "targets": [
+        {
+          "snippetId": "snip-49ae2801890e",
+          "codeHash": "c235a5084d2cc3d707f640bd0fa4ca8a799365594171a377cde2bb26f5776132"
+        },
+        {
+          "snippetId": "snip-899eee8f8b24",
+          "codeHash": "433cdda731a02b39264b17ebbbb9af27233ff896103d56cc03e1d712c170a0ef"
+        },
+        {
+          "snippetId": "snip-c97bafd5241d",
+          "codeHash": "5ce738e9fb119c8887fdb567c19cadeaa8e0c7635af4c3d62071e770683dafd0"
+        },
+        {
+          "snippetId": "snip-f02787dd456b",
+          "codeHash": "ad17f1ea69ec7c09a73996323e1637cfaf6d9e9ac75e16c60855f080c09d1618"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "CLI 包定义版本常量 Version=\"0.6.0\"，并保存 rootUsage、annotateUsage、recordUsage、reviewUsage 等多段用法文本。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 23,
+              "endLine": 23,
+              "quote": "const Version = \"0.6.0\""
+            },
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 25,
+              "endLine": 82,
+              "quote": "const rootUsage = `dieci 记录代码逻辑描述和真实代码片段。\n\n用法：\n  dieci init\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]   # 从 stdin 读取 {kind,title,statement}\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]   # 从 stdin 读取 {id,title,statement}\n  dieci annotate list [--json]\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c文件\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e [--relation implements] [--json]\n  dieci check [--json]                         # 检查当前文件与已保存代码片段是否一致\n  dieci review prompt --logic \u003c代码逻辑ID\u003e      # 输出 JSON 评审输入包\n  dieci review add --from-json [--json]        # 从 stdin 读取一条评审 JSON\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175]     # 启动评审专用 API\n  dieci verify --base \u003cGit基线\u003e [--config \u003c配置路径\u003e] [--json]   # 合并前检查\n  dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面\n  dieci version\n\n当前版本只处理两层：\n- 代码逻辑描述（kind=logic）：说清一段代码在什么条件下做什么、输入输出、副作用和边界。\n- 代码片段：保存工作区文件的实际行范围、代码原文、内容指纹和采集时间。\n\n代码逻辑描述保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json。\nrecord 读取工作区当前文件；不读取 Git commit，不修改代码。\ncheck 只检测漂移，不自动更新片段。其他内容写入仍走 CLI。\n语义评审由 AI 通过 review 命令读写；页面只读展示结果。\nverify 比较基线提交到 HEAD 的代码改动，只使用 Git diff，不在数据里保存 commit。\n`\n\nconst annotateUsage = `用法：\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]\n  dieci annotate list [--json]\n`\n\nconst recordUsage = `用法：\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c工作区相对路径\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e\n               [--relation implements|supports|tests|references] [--json]\n\n读取文件的实际行范围（从 1 开始，含首尾），保存代码原文、哈希与采集时间。\n--logic 可以重复；每个代码片段至少关联一条 kind=logic 的代码逻辑描述。\n不读取 Git commit，不要求文件已提交，不修改代码。\n`\n\nconst reviewUsage = `用法：\n  dieci review prompt --logic \u003c代码逻辑ID\u003e\n  dieci review add --from-json [--json]\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175] [--token \u003c令牌\u003e] [--reviewer-name \u003c名字\u003e]\n\nprompt 输出 JSON 评审输入包，只包含当前仍然新鲜的关联代码片段。\nadd 从 stdin 读取评审 JSON，校验目标、哈希、证据行号后写入 .dieci/reviews.json。\nlist 显示评审记录；内容或代码变化后的旧评审会标记为待复核。\napi 只启动评审输入和评审提交接口，供评审 AI 通过 HTTP 调用。\n`"
+            }
+          ]
+        },
+        {
+          "text": "包内定义 addResult、recordResult、listResult、checkResult、reviewAddResult、reviewListResult、reviewPromptResult、verifyErrorResult 等命令 JSON 结构。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 84,
+              "endLine": 151,
+              "quote": "type addResult struct {\n\tOK    bool                    `json:\"ok\"`\n\tLogic *annotations.Annotation `json:\"logic,omitempty\"`\n\tPath  string                  `json:\"path,omitempty\"`\n\tError string                  `json:\"error,omitempty\"`\n}\n\ntype recordResult struct {\n\tOK          bool                 `json:\"ok\"`\n\tSnippet     *snippets.Snippet    `json:\"snippet,omitempty\"`\n\tCreated     bool                 `json:\"created,omitempty\"`\n\tAddedLogics []snippets.LogicLink `json:\"addedLogics,omitempty\"`\n\tSkipped     int                  `json:\"skipped,omitempty\"`\n\tPath        string               `json:\"path,omitempty\"`\n\tError       string               `json:\"error,omitempty\"`\n}\n\ntype listResult struct {\n\tSchemaVersion int                      `json:\"schemaVersion\"`\n\tAnnotations   []annotations.Annotation `json:\"annotations\"`\n\tSnippets      []snippets.Snippet       `json:\"snippets\"`\n}\n\ntype checkResult struct {\n\tOK          bool             `json:\"ok\"`\n\tGeneratedAt string           `json:\"generatedAt,omitempty\"`\n\tTotal       int              `json:\"total\"`\n\tFresh       int              `json:\"fresh\"`\n\tChanged     int              `json:\"changed\"`\n\tMoved       int              `json:\"moved\"`\n\tMissing     int              `json:\"missing\"`\n\tUnreadable  int              `json:\"unreadable\"`\n\tChecks      []snippets.Check `json:\"checks,omitempty\"`\n\tError       string           `json:\"error,omitempty\"`\n}\n\ntype updateInput struct {\n\tID        string `json:\"id\"`\n\tTitle     string `json:\"title\"`\n\tStatement string `json:\"statement\"`\n}\n\ntype reviewAddResult struct {\n\tOK     bool            `json:\"ok\"`\n\tReview *reviews.Review `json:\"review,omitempty\"`\n\tPath   string          `json:\"path,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype reviewListResult struct {\n\tOK      bool            `json:\"ok\"`\n\tTotal   int             `json:\"total\"`\n\tValid   int             `json:\"valid\"`\n\tStale   int             `json:\"stale\"`\n\tReviews []reviews.State `json:\"reviews\"`\n\tError   string          `json:\"error,omitempty\"`\n}\n\ntype reviewPromptResult struct {\n\tOK     bool            `json:\"ok\"`\n\tPrompt *reviews.Prompt `json:\"prompt,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype verifyErrorResult struct {\n\tOK    bool   `json:\"ok\"`\n\tError string `json:\"error\"`\n}"
+            }
+          ]
+        },
+        {
+          "text": "writeJSON 使用 json.Encoder 输出 JSON，设置两空格缩进，并关闭 HTML 转义。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-899eee8f8b24",
+              "startLine": 923,
+              "endLine": 928,
+              "quote": "func writeJSON(w io.Writer, value any) {\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\tencoder.SetIndent(\"\", \"  \")\n\t_ = encoder.Encode(value)\n}"
+            }
+          ]
+        },
+        {
+          "text": "main 将 os.Args[1:] 与 os.Stdin、os.Stdout、os.Stderr 传给 cli.Run，并用 os.Exit 返回其结果。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-49ae2801890e",
+              "startLine": 9,
+              "endLine": 10,
+              "quote": "func main() {\n\tos.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))"
+            }
+          ]
+        },
+        {
+          "text": "Run 按 args[0] 分发 init、annotate、record、check、review、verify、ui 命令，并将剩余参数与相应输入输出流传给子命令。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 171,
+              "endLine": 191,
+              "quote": "\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0\n\tcase \"init\":\n\t\treturn runInit(args[1:], stdout, stderr)\n\tcase \"annotate\":\n\t\treturn runAnnotate(args[1:], stdin, stdout, stderr)\n\tcase \"record\":\n\t\treturn runRecord(args[1:], stdout, stderr)\n\tcase \"check\":\n\t\treturn runCheck(args[1:], stdout, stderr)\n\tcase \"review\":\n\t\treturn runReview(args[1:], stdin, stdout, stderr)\n\tcase \"verify\":\n\t\treturn runVerify(args[1:], stdout, stderr)\n\tcase \"ui\":\n\t\treturn runUI(args[1:], stdout, stderr)"
+            }
+          ]
+        },
+        {
+          "text": "无参数或 help 时输出 rootUsage 并返回 0，version 时输出版本号并返回 0，未知命令写 stderr 并返回 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 167,
+              "endLine": 177,
+              "quote": "\tif len(args) == 0 {\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\t}\n\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0"
+            },
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 192,
+              "endLine": 194,
+              "quote": "\tdefault:\n\t\tfmt.Fprintf(stderr, \"未知命令：%s\\n\\n%s\", args[0], rootUsage)\n\t\treturn 2"
+            }
+          ]
+        },
+        {
+          "text": "描述称 Run 会返回 0、1 或 2 的退出码，但给定片段只直接展示了 0 与 2 的返回；退出码 1 依赖未展示的子命令实现，无法从片段确认。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "Run 还支持 help/-h/--help 与 version/--version/-v 别名，并在无参数时直接输出用法文本而非报错。",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 167,
+              "endLine": 177,
+              "quote": "\tif len(args) == 0 {\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\t}\n\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "writeJSON 关闭 HTML 转义并忽略 Encode 返回的错误。",
+          "evidence": [
+            {
+              "snippetId": "snip-899eee8f8b24",
+              "startLine": 923,
+              "endLine": 928,
+              "quote": "func writeJSON(w io.Writer, value any) {\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\tencoder.SetIndent(\"\", \"  \")\n\t_ = encoder.Encode(value)\n}"
+            }
+          ]
+        },
+        {
+          "text": "stringList.Set 会去除参数值首尾空白，并在值为空时返回错误。",
+          "evidence": [
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 155,
+              "endLine": 163,
+              "quote": "func (s *stringList) String() string { return strings.Join(*s, \",\") }\n\nfunc (s *stringList) Set(value string) error {\n\tvalue = strings.TrimSpace(value)\n\tif value == \"\" {\n\t\treturn errors.New(\"参数值不能为空\")\n\t}\n\t*s = append(*s, value)\n\treturn nil"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "代码与描述总体一致：主入口委托 cli.Run，Run 分发各命令，包内定义版本号、用法文本和多组 JSON 结构，writeJSON 统一缩进输出。给定片段仅直接体现退出码 0 和 2，未出现退出码 1；另有 help/version 别名、关闭 HTML 转义等描述未覆盖的行为。",
+      "createdAt": "2026-12-30T07:09:06.7434182Z"
+    },
+    {
+      "id": "rev-28ebeeeaf075",
+      "direction": "down",
+      "logicId": "ann-e05fa053caf4",
+      "logicHash": "d3f06f5872444fe5578866c1959f92bb046c112f30309d7b2dcbb753553fc442",
+      "targets": [
+        {
+          "snippetId": "snip-41ebd5788ae6",
+          "codeHash": "17f6b07763a50dbeb5e7426ee945b3ff2708fd45faa8579afe3d23d6c9261229"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "init 不接受参数：参数数量不为 0 时向 stderr 输出“init 不接受参数”并返回退出码 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 238,
+              "endLine": 241,
+              "quote": "\tif len(args) != 0 {\n\t\tfmt.Fprintln(stderr, \"init 不接受参数\")\n\t\treturn 2\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "runInit 调用 annotations.Init(cwd) 执行代码逻辑库初始化。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 242,
+              "endLine": 247,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tpath, created, err := annotations.Init(cwd)"
+            }
+          ]
+        },
+        {
+          "text": "初始化失败时输出带“初始化失败”的错误信息并返回退出码 1。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 247,
+              "endLine": 251,
+              "quote": "\tpath, created, err := annotations.Init(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 初始化失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "初始化成功时根据 created 标志输出“已创建”或“已存在，保持不变”，并返回退出码 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 252,
+              "endLine": 257,
+              "quote": "\tstate := \"已存在，保持不变\"\n\tif created {\n\t\tstate = \"已创建\"\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑库%s：%s\\n\", state, path)\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "第一次运行创建空库、已存在时保持原样、文件损坏或格式过旧时报错且不覆盖，这些内部行为在 annotations.Init 中实现；给定片段未包含该函数，无法确认这些细节。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "调用 annotations.Init 之前先读取当前工作目录；os.Getwd 失败时向 stderr 输出错误并返回退出码 1。",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 242,
+              "endLine": 246,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "初始化成功后向 stdout 输出包含状态与代码逻辑库路径的一行文本。",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 256,
+              "endLine": 256,
+              "quote": "\tfmt.Fprintf(stdout, \"代码逻辑库%s：%s\\n\", state, path)"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "CLI 包装层与描述一致：拒绝参数、获取工作目录、调用 annotations.Init、按错误/created 状态输出并返回退出码。但“创建空库、已存在保持原样、损坏或旧格式报错且不覆盖”由未展示的 annotations.Init 实现，给定片段只能看到部分状态文案，证据不足。",
+      "createdAt": "2026-12-30T07:09:20.8771138Z"
+    },
+    {
+      "id": "rev-1633d7ed0102",
+      "direction": "down",
+      "logicId": "ann-a3b4615d3b32",
+      "logicHash": "746404bc3672eae57773ca0755fa37d1c4e72d2e497ff9f676dcaa4b267df972",
+      "targets": [
+        {
+          "snippetId": "snip-2e192a82e87a",
+          "codeHash": "c578bcd411bc9b24f76a122ae99d3776508599701c0e8b885eb0ccf62815c28f"
+        },
+        {
+          "snippetId": "snip-9cd4a6ece7a8",
+          "codeHash": "d5e2753cef7b4e5eb45ee0d81774fed8172f08ad4bd68a43155c4ded3ef4b862"
+        },
+        {
+          "snippetId": "snip-b18169b780f5",
+          "codeHash": "f0dd759528361516919495ad5b41e3f261670f5e329459340f81048d0273eaa5"
+        },
+        {
+          "snippetId": "snip-f7420d4f8641",
+          "codeHash": "e05ca60c83b984436695c94fa6a350db8f1c755a2c4e354a378867b1bad5f057"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "annotate 命令把 add、update、list 子命令分别分发给 runAdd、runUpdate、runList。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-b18169b780f5",
+              "startLine": 265,
+              "endLine": 271,
+              "quote": "\tswitch args[0] {\n\tcase \"add\":\n\t\treturn runAdd(args[1:], stdin, stdout, stderr)\n\tcase \"update\":\n\t\treturn runUpdate(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runList(args[1:], stdout, stderr)"
+            }
+          ]
+        },
+        {
+          "text": "annotate add 支持 --kind/--title/--body、--from-json 和 --json，调用 annotations.Add 写入新代码逻辑，成功时返回退出码 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 281,
+              "endLine": 288,
+              "quote": "func runAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate add\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tkind := fs.String(\"kind\", \"\", \"代码逻辑类型（可省略，默认 logic）：\"+strings.Join(annotations.KindNames(), \" / \"))\n\ttitle := fs.String(\"title\", \"\", \"标题\")\n\tbody := fs.String(\"body\", \"\", \"代码逻辑描述：说清条件、输入输出、状态变化、副作用和边界\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"kind\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            },
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 327,
+              "endLine": 341,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tadded, err := annotations.Add(cwd, input)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026added,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "annotate add 的 --from-json 从 stdin 解码 AddInput，拒绝未知字段与尾随内容，且不能与 --kind/--title/--body 同时使用。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 307,
+              "endLine": 326,
+              "quote": "\tif *fromJSON {\n\t\tif *kind != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --kind/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = annotations.AddInput{\n\t\t\tKind:      *kind,\n\t\t\tTitle:     *title,\n\t\t\tStatement: *body,\n\t\t}\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "annotate update 支持 --id/--title/--body、--from-json 和 --json，调用 annotations.Update 更新标题和正文（并固定 Kind 为 logic），成功时返回退出码 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 354,
+              "endLine": 361,
+              "quote": "func runUpdate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate update\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tid := fs.String(\"id\", \"\", \"要更新的代码逻辑 ID\")\n\ttitle := fs.String(\"title\", \"\", \"新标题\")\n\tbody := fs.String(\"body\", \"\", \"新代码逻辑描述\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"id\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            },
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 396,
+              "endLine": 416,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tupdated, err := annotations.Update(cwd, input.ID, annotations.AddInput{\n\t\tKind: \"logic\", Title: input.Title, Statement: input.Statement,\n\t})\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026updated,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑已更新：%s\\n标题：%s\\n内容：%s\\n更新时间：%s\\n文件：%s\\n\",\n\t\tupdated.ID, updated.Title, updated.Statement, updated.UpdatedAt,\n\t\tannotations.StoreDir+\"/\"+annotations.StoreFileName)"
+            }
+          ]
+        },
+        {
+          "text": "annotate list 同时读取代码逻辑库与代码片段库；JSON 模式下输出 listResult，包含 schemaVersion、全部 annotations 与全部 snippets。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 439,
+              "endLine": 459,
+              "quote": "\tdoc, err := annotations.Load(cwd)\n\tif err != nil {\n\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tsnippetDoc, err := snippets.Load(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, listResult{\n\t\t\tSchemaVersion: doc.SchemaVersion,\n\t\t\tAnnotations:   doc.Annotations,\n\t\t\tSnippets:      snippetDoc.Snippets,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "annotate list 的非 JSON 模式从各代码片段关联构建 CodeLink（逻辑 ID、文件路径、语言、起止行、关系、片段 ID、采集时间），并交给 RenderListWithLinks 渲染输出。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 461,
+              "endLine": 478,
+              "quote": "\tlinks := make([]annotations.CodeLink, 0, len(snippetDoc.Snippets))\n\tfor _, snippet := range snippetDoc.Snippets {\n\t\tfor _, logic := range snippet.Logics {\n\t\t\tlinks = append(links, annotations.CodeLink{\n\t\t\t\tLogicID:    logic.LogicID,\n\t\t\t\tPath:       snippet.FilePath,\n\t\t\t\tLanguage:   snippet.Language,\n\t\t\t\tStartLine:  snippet.StartLine,\n\t\t\t\tEndLine:    snippet.EndLine,\n\t\t\t\tRelation:   logic.Relation,\n\t\t\t\tSnippetID:  snippet.ID,\n\t\t\t\tCapturedAt: snippet.CapturedAt,\n\t\t\t})\n\t\t}\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑（%d 条，代码片段 %d 个）\\n\\n%s\\n\",\n\t\tlen(doc.Annotations), len(snippetDoc.Snippets),\n\t\tannotations.RenderListWithLinks(doc.Annotations, links))"
+            }
+          ]
+        },
+        {
+          "text": "描述称 annotate list 输出创建时间，但给定片段没有直接展示创建时间字段；实际展示内容由未在片段中出现的 annotations.RenderListWithLinks 决定，无法确认是否输出创建时间。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "add/update 对 JSON 模式下的失败会向 stdout 写出 addResult{ok:false,error}，同时向 stderr 输出错误并返回退出码 1；flag 解析错误或存在位置参数时返回退出码 2，--help 返回 0。",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 289,
+              "endLine": 305,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, addResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 写代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            },
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 362,
+              "endLine": 378,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, addResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 更新代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "annotate list 在代码逻辑库未初始化或读取失败、代码片段库读取失败时，向 stderr 输出错误并返回退出码 1；非 JSON 输出还会在头部显示代码逻辑条数和代码片段个数。",
+          "evidence": [
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 439,
+              "endLine": 452,
+              "quote": "\tdoc, err := annotations.Load(cwd)\n\tif err != nil {\n\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tsnippetDoc, err := snippets.Load(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            },
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 476,
+              "endLine": 478,
+              "quote": "\tfmt.Fprintf(stdout, \"代码逻辑（%d 条，代码片段 %d 个）\\n\\n%s\\n\",\n\t\tlen(doc.Annotations), len(snippetDoc.Snippets),\n\t\tannotations.RenderListWithLinks(doc.Annotations, links))"
+            }
+          ]
+        },
+        {
+          "text": "annotate add 的 --from-json 或普通模式都会拒绝未知 JSON 字段/多余内容，并分别通过行内参数或 stdin 构造 AddInput。",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 306,
+              "endLine": 326,
+              "quote": "\tvar input annotations.AddInput\n\tif *fromJSON {\n\t\tif *kind != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --kind/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = annotations.AddInput{\n\t\t\tKind:      *kind,\n\t\t\tTitle:     *title,\n\t\t\tStatement: *body,\n\t\t}\n\t}"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "add/update/list 的分发和主要实现与描述一致：add 与 update 调用 annotations 写入并支持 JSON 错误/成功输出，list 的 JSON 模式返回完整 annotations 与 snippets，非 JSON 模式构建代码片段链接。描述中的“list 输出创建时间”在当前片段中看不到直接依据，取决于未展示的 RenderListWithLinks，证据不足。",
+      "createdAt": "2026-12-30T07:09:39.643441Z"
+    },
+    {
+      "id": "rev-81a759071ac6",
+      "direction": "down",
+      "logicId": "ann-a80d34c5b12c",
+      "logicHash": "90d665550132ace55b082c00cf11f59710dfc97ed68965b98a31b0574daf7788",
+      "targets": [
+        {
+          "snippetId": "snip-7b21afb4a1d5",
+          "codeHash": "05a209f930fa39a2b70f66ec60212babbef6beff7ce56e3cd99e1e3f0850e648"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "record 通过自定义 stringList 接收可重复的 --logic，并解析 --file、--start、--end、--relation 与 --json 参数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 483,
+              "endLine": 491,
+              "quote": "\tfs := flag.NewFlagSet(\"record\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tvar logicIDs stringList\n\tfs.Var(\u0026logicIDs, \"logic\", \"代码逻辑 ID（kind=logic），可重复\")\n\tfile := fs.String(\"file\", \"\", \"工作区相对文件路径\")\n\tstartLine := fs.Int(\"start\", 0, \"起始行（从 1 开始，包含）\")\n\tendLine := fs.Int(\"end\", 0, \"结束行（包含）\")\n\trelation := fs.String(\"relation\", \"implements\", \"关系：\"+strings.Join(snippets.RelationNames(), \" / \"))\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            }
+          ]
+        },
+        {
+          "text": "record 将逻辑 ID 列表、文件路径、起止行和关系类型传入 snippets.Record(cwd, snippets.Input) 执行片段采集。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 513,
+              "endLine": 519,
+              "quote": "\tresult, err := snippets.Record(cwd, snippets.Input{\n\t\tLogicIDs:  logicIDs,\n\t\tFilePath:  *file,\n\t\tStartLine: *startLine,\n\t\tEndLine:   *endLine,\n\t\tRelation:  *relation,\n\t})"
+            }
+          ]
+        },
+        {
+          "text": "record 的 JSON 模式输出 recordResult，包含 OK、Snippet、Created、AddedLogics、Skipped 与存储文件路径，成功时返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 523,
+              "endLine": 532,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, recordResult{\n\t\t\tOK:          true,\n\t\t\tSnippet:     \u0026result.Snippet,\n\t\t\tCreated:     result.Created,\n\t\t\tAddedLogics: result.AddedLogics,\n\t\t\tSkipped:     result.Skipped,\n\t\t\tPath:        snippets.StoreDir + \"/\" + snippets.FileName,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "record 的文本输出区分“新增代码片段”和“复用已有代码片段”，给出新增代码逻辑关系数量与跳过已存在数量，并逐条列出新增逻辑 ID 及关系类型。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 534,
+              "endLine": 545,
+              "quote": "\tstate := \"复用已有代码片段\"\n\tif result.Created {\n\t\tstate = \"新增代码片段\"\n\t}\n\tfmt.Fprintf(stdout, \"%s：%s\\n位置：%s:%d-%d（%s）\\n采集时间：%s\\n新增代码逻辑关系：%d，跳过已存在：%d\\n\",\n\t\tstate, result.Snippet.ID, result.Snippet.FilePath,\n\t\tresult.Snippet.StartLine, result.Snippet.EndLine, result.Snippet.Language,\n\t\tresult.Snippet.CapturedAt, len(result.AddedLogics), result.Skipped)\n\tfor _, logic := range result.AddedLogics {\n\t\tfmt.Fprintf(stdout, \"- %s（%s）\\n\", logic.LogicID, logic.Relation)\n\t}\n\tfmt.Fprintf(stdout, \"文件：%s\\n\", snippets.StoreDir+\"/\"+snippets.FileName)"
+            }
+          ]
+        },
+        {
+          "text": "flag 解析失败或存在位置参数时返回退出码 2，--help 返回 0；获取工作目录或 snippets.Record 失败时经 fail 输出错误并返回退出码 1。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 492,
+              "endLine": 508,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, recordResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 收集代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            },
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 509,
+              "endLine": 522,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := snippets.Record(cwd, snippets.Input{\n\t\tLogicIDs:  logicIDs,\n\t\tFilePath:  *file,\n\t\tStartLine: *startLine,\n\t\tEndLine:   *endLine,\n\t\tRelation:  *relation,\n\t})\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "JSON 模式下失败会向 stdout 写出 recordResult{ok:false,error}，同时向 stderr 输出“收集代码片段失败”并返回退出码 1；非 JSON 失败只写 stderr。",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 502,
+              "endLine": 508,
+              "quote": "\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, recordResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 收集代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "--relation 默认值为 implements，可选关系名称来自 snippets.RelationNames()；--start 与 --end 默认值为 0，均以包含边界语义描述。",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 487,
+              "endLine": 490,
+              "quote": "\tfile := fs.String(\"file\", \"\", \"工作区相对文件路径\")\n\tstartLine := fs.Int(\"start\", 0, \"起始行（从 1 开始，包含）\")\n\tendLine := fs.Int(\"end\", 0, \"结束行（包含）\")\n\trelation := fs.String(\"relation\", \"implements\", \"关系：\"+strings.Join(snippets.RelationNames(), \" / \"))"
+            }
+          ]
+        },
+        {
+          "text": "成功输出的文本或 JSON 还包含代码片段 ID、文件路径、起止行、语言、采集时间以及代码片段存储文件路径；文本输出中“新增/复用”以状态文本体现而非数量，数量统计针对新增逻辑关系与跳过数。",
+          "evidence": [
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 523,
+              "endLine": 531,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, recordResult{\n\t\t\tOK:          true,\n\t\t\tSnippet:     \u0026result.Snippet,\n\t\t\tCreated:     result.Created,\n\t\t\tAddedLogics: result.AddedLogics,\n\t\t\tSkipped:     result.Skipped,\n\t\t\tPath:        snippets.StoreDir + \"/\" + snippets.FileName,\n\t\t})"
+            },
+            {
+              "snippetId": "snip-7b21afb4a1d5",
+              "startLine": 534,
+              "endLine": 545,
+              "quote": "\tstate := \"复用已有代码片段\"\n\tif result.Created {\n\t\tstate = \"新增代码片段\"\n\t}\n\tfmt.Fprintf(stdout, \"%s：%s\\n位置：%s:%d-%d（%s）\\n采集时间：%s\\n新增代码逻辑关系：%d，跳过已存在：%d\\n\",\n\t\tstate, result.Snippet.ID, result.Snippet.FilePath,\n\t\tresult.Snippet.StartLine, result.Snippet.EndLine, result.Snippet.Language,\n\t\tresult.Snippet.CapturedAt, len(result.AddedLogics), result.Skipped)\n\tfor _, logic := range result.AddedLogics {\n\t\tfmt.Fprintf(stdout, \"- %s（%s）\\n\", logic.LogicID, logic.Relation)\n\t}\n\tfmt.Fprintf(stdout, \"文件：%s\\n\", snippets.StoreDir+\"/\"+snippets.FileName)"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "record 的参数解析、可重复 logic、snippets.Record 调用、JSON/文本成功输出以及失败退出码均与描述一致。补充：文本输出区分新增与复用状态，统计的是新增逻辑关系数和跳过数；relation 默认为 implements，失败时 JSON 模式会输出 ok:false 的错误结构。",
+      "createdAt": "2026-12-30T07:10:01.7540685Z"
+    },
+    {
+      "id": "rev-d79b5551493b",
+      "direction": "down",
+      "logicId": "ann-7424b16baadf",
+      "logicHash": "b27059995d0602f2bfc79bf3b8ee81b40060581b00c50728cd9e70c084257062",
+      "targets": [
+        {
+          "snippetId": "snip-8b5a01d1f236",
+          "codeHash": "4ba05be46430c8c06239f895298c2e26920c718ee125eb63747590c0ec826723"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "runReview 将 prompt、add、list、api 子命令分别分发给 runReviewPrompt、runReviewAdd、runReviewList、runReviewAPI。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 554,
+              "endLine": 562,
+              "quote": "\tswitch args[0] {\n\tcase \"prompt\":\n\t\treturn runReviewPrompt(args[1:], stdout, stderr)\n\tcase \"add\":\n\t\treturn runReviewAdd(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runReviewList(args[1:], stdout, stderr)\n\tcase \"api\":\n\t\treturn runReviewAPI(args[1:], stdout, stderr)"
+            }
+          ]
+        },
+        {
+          "text": "review prompt 解析 --logic 后调用 reviews.BuildPrompt 生成评审输入，并以 reviewPromptResult{OK:true,Prompt} 的 JSON 写出。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 572,
+              "endLine": 600,
+              "quote": "func runReviewPrompt(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review prompt\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tlogicID := fs.String(\"logic\", \"\", \"代码逻辑 ID\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\twriteJSON(stdout, reviewPromptResult{OK: false, Error: err.Error()})\n\t\tfmt.Fprintf(stderr, \"dieci: 生成评审输入失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tprompt, err := reviews.BuildPrompt(cwd, *logicID)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\twriteJSON(stdout, reviewPromptResult{OK: true, Prompt: \u0026prompt})\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "review add 要求 --from-json，从 stdin 解码 reviews.Input，拒绝未知字段和尾随内容，并调用 reviews.Add 提交评审。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 603,
+              "endLine": 645,
+              "quote": "func runReviewAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review add\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tfromJSON := fs.Bool(\"from-json\", false, \"从 stdin 读取评审 JSON\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewAddResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 写入语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif !*fromJSON {\n\t\treturn fail(errors.New(\"review add 需要 --from-json，评审内容从 stdin 读取\"))\n\t}\n\tvar input reviews.Input\n\tdecoder := json.NewDecoder(stdin)\n\tdecoder.DisallowUnknownFields()\n\tif err := decoder.Decode(\u0026input); err != nil {\n\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t}\n\tvar trailing any\n\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\treview, err := reviews.Add(cwd, input)\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "review add 成功后可用 --json 输出 reviewAddResult，或输出包含评审 ID、代码逻辑 ID、结论、评审人、目标片段数量与存储路径的文本。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 646,
+              "endLine": 656,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, reviewAddResult{\n\t\t\tOK: true, Review: \u0026review, Path: reviews.StoreDir + \"/\" + reviews.FileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"语义评审已写入：%s\\n代码逻辑：%s\\n结论：%s\\n评审人：%s/%s\\n目标片段：%d\\n文件：%s\\n\",\n\t\treview.ID, review.LogicID, review.Verdict,\n\t\treview.Reviewer.Type, review.Reviewer.Name, len(review.Targets),\n\t\treviews.StoreDir+\"/\"+reviews.FileName)\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "review list 支持 --logic 与 --json，调用 reviews.ListStates 并统计有效与待复核（stale）记录数量。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 659,
+              "endLine": 699,
+              "quote": "func runReviewList(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review list\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tlogicID := fs.String(\"logic\", \"\", \"只显示该代码逻辑的评审\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewListResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tstates, err := reviews.ListStates(cwd, strings.TrimSpace(*logicID))\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tvalid := 0\n\tfor _, state := range states {\n\t\tif state.Valid {\n\t\t\tvalid++\n\t\t}\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, reviewListResult{\n\t\t\tOK: true, Total: len(states), Valid: valid, Stale: len(states) - valid, Reviews: states,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "review list 的文本输出逐条显示有效/待复核状态、评审 ID、代码逻辑 ID、结论（verdict）、评审人类型与名字以及创建时间，并对待复核记录输出原因。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 701,
+              "endLine": 713,
+              "quote": "\tfmt.Fprintf(stdout, \"语义评审：%d 条（有效 %d，待复核 %d）\\n\", len(states), valid, len(states)-valid)\n\tfor _, state := range states {\n\t\tstatus := \"有效\"\n\t\tif !state.Valid {\n\t\t\tstatus = \"待复核\"\n\t\t}\n\t\tfmt.Fprintf(stdout, \"[%s] %s 代码逻辑 %s：%s（%s/%s，%s）\\n\",\n\t\t\tstatus, state.ID, state.LogicID, state.Verdict,\n\t\t\tstate.Reviewer.Type, state.Reviewer.Name, state.CreatedAt)\n\t\tif !state.Valid {\n\t\t\tfmt.Fprintf(stdout, \"  原因：%s\\n\", strings.Join(state.Reasons, \"；\"))\n\t\t}\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "review 无参数时向 stderr 输出 reviewUsage 并返回退出码 2；help/-h/--help 输出用法并返回 0；未知子命令输出错误与用法并返回退出码 2。",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 550,
+              "endLine": 568,
+              "quote": "\tif len(args) == 0 {\n\t\tfmt.Fprint(stderr, reviewUsage)\n\t\treturn 2\n\t}\n\tswitch args[0] {\n\tcase \"prompt\":\n\t\treturn runReviewPrompt(args[1:], stdout, stderr)\n\tcase \"add\":\n\t\treturn runReviewAdd(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runReviewList(args[1:], stdout, stderr)\n\tcase \"api\":\n\t\treturn runReviewAPI(args[1:], stdout, stderr)\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, reviewUsage)\n\t\treturn 0\n\tdefault:\n\t\tfmt.Fprintf(stderr, \"未知 review 子命令：%s\\n\\n%s\", args[0], reviewUsage)\n\t\treturn 2"
+            }
+          ]
+        },
+        {
+          "text": "review add 缺少 --from-json、JSON 解码失败或存在多余内容时，向 stderr 输出错误并返回退出码 1，--json 模式还会写出 ok:false 的 reviewAddResult；flag 解析失败或位置参数返回 2。",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 608,
+              "endLine": 637,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewAddResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 写入语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif !*fromJSON {\n\t\treturn fail(errors.New(\"review add 需要 --from-json，评审内容从 stdin 读取\"))\n\t}\n\tvar input reviews.Input\n\tdecoder := json.NewDecoder(stdin)\n\tdecoder.DisallowUnknownFields()\n\tif err := decoder.Decode(\u0026input); err != nil {\n\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t}\n\tvar trailing any\n\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "review list 的 --json 模式输出 reviewListResult，包含 OK、Total、Valid、Stale 和全部 Reviews 状态；--logic 过滤值会先去除首尾空白；失败时 --json 写出 ok:false 错误结构并返回退出码 1。",
+          "evidence": [
+            {
+              "snippetId": "snip-8b5a01d1f236",
+              "startLine": 674,
+              "endLine": 699,
+              "quote": "\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewListResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tstates, err := reviews.ListStates(cwd, strings.TrimSpace(*logicID))\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tvalid := 0\n\tfor _, state := range states {\n\t\tif state.Valid {\n\t\t\tvalid++\n\t\t}\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, reviewListResult{\n\t\t\tOK: true, Total: len(states), Valid: valid, Stale: len(states) - valid, Reviews: states,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "review 的子命令分派及 prompt/add/list 的主要行为与描述一致：prompt 调用 BuildPrompt 输出 JSON，add 从 stdin 解码并提交，list 展示有效/待复核状态、待复核原因、结论、评审人和时间。代码还包含无参数/帮助/未知子命令处理、--from-json 强制要求与 JSON 错误输出、list 的 --json 聚合统计等描述未覆盖的行为。",
+      "createdAt": "2026-12-30T07:10:19.8938731Z"
+    },
+    {
+      "id": "rev-5fb762c61c58",
+      "direction": "down",
+      "logicId": "ann-959f7de66bab",
+      "logicHash": "d61460235a744973bac3bc8d99f81798d0bbe171bb96406be91444783ea63412",
+      "targets": [
+        {
+          "snippetId": "snip-cb148db64f9f",
+          "codeHash": "7b1d9a16bdd9bb059fa052cbc08d2a6d1f49186c65b9c6b9fb1ccb541aebde16"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "check 调用 snippets.CheckAll(cwd) 获取检查结果，再用 snippets.SummarizeChecks 汇总计数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 800,
+              "endLine": 808,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tchecks, err := snippets.CheckAll(cwd)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tsummary := snippets.SummarizeChecks(checks)"
+            }
+          ]
+        },
+        {
+          "text": "check 的 JSON 模式输出 checkResult，包含 OK、生成时间、Total、Fresh、Changed、Moved、Missing、Unreadable 与 Checks 明细。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 809,
+              "endLine": 821,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, checkResult{\n\t\t\tOK:          true,\n\t\t\tGeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),\n\t\t\tTotal:       summary.Total,\n\t\t\tFresh:       summary.Fresh,\n\t\t\tChanged:     summary.Changed,\n\t\t\tMoved:       summary.Moved,\n\t\t\tMissing:     summary.Missing,\n\t\t\tUnreadable:  summary.Unreadable,\n\t\t\tChecks:      checks,\n\t\t})\n\t} else {"
+            }
+          ]
+        },
+        {
+          "text": "文本模式输出总数与正常/变化/移动/缺失/无法读取数量，并遍历 checks 跳过 fresh，仅每条非新鲜片段输出状态、片段 ID、位置与消息；moved 的位置会注明当前起止行。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 822,
+              "endLine": 833,
+              "quote": "\t\tfmt.Fprintf(stdout, \"代码片段检查：%d 个（正常 %d，变化 %d，移动 %d，缺失 %d，无法读取 %d）\\n\",\n\t\t\tsummary.Total, summary.Fresh, summary.Changed, summary.Moved, summary.Missing, summary.Unreadable)\n\t\tfor _, check := range checks {\n\t\t\tif check.Status == snippets.CheckFresh {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tlocation := check.FilePath\n\t\t\tif check.Status == snippets.CheckMoved {\n\t\t\t\tlocation = fmt.Sprintf(\"%s 已移动到 %d-%d 行\", check.FilePath, check.CurrentStartLine, check.CurrentEndLine)\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s] %s %s：%s\\n\", check.Status, check.SnippetID, location, check.Message)\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "当 summary.Fresh 不等于 summary.Total（存在任何非 fresh 片段）时返回退出码 1，否则返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 835,
+              "endLine": 838,
+              "quote": "\tif summary.Fresh != summary.Total {\n\t\treturn 1\n\t}\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "在给定片段中，runCheck 只调用检查与汇总函数，并将报告写到 stdout/stderr，未调用任何保存或写入存储的函数，体现了检查命令不写数据的约束（snippets.CheckAll 内部实现未在片段中展示）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 793,
+              "endLine": 834,
+              "quote": "\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, checkResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 检查代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tchecks, err := snippets.CheckAll(cwd)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tsummary := snippets.SummarizeChecks(checks)\n\tif *jsonOut {\n\t\twriteJSON(stdout, checkResult{\n\t\t\tOK:          true,\n\t\t\tGeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),\n\t\t\tTotal:       summary.Total,\n\t\t\tFresh:       summary.Fresh,\n\t\t\tChanged:     summary.Changed,\n\t\t\tMoved:       summary.Moved,\n\t\t\tMissing:     summary.Missing,\n\t\t\tUnreadable:  summary.Unreadable,\n\t\t\tChecks:      checks,\n\t\t})\n\t} else {\n\t\tfmt.Fprintf(stdout, \"代码片段检查：%d 个（正常 %d，变化 %d，移动 %d，缺失 %d，无法读取 %d）\\n\",\n\t\t\tsummary.Total, summary.Fresh, summary.Changed, summary.Moved, summary.Missing, summary.Unreadable)\n\t\tfor _, check := range checks {\n\t\t\tif check.Status == snippets.CheckFresh {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tlocation := check.FilePath\n\t\t\tif check.Status == snippets.CheckMoved {\n\t\t\t\tlocation = fmt.Sprintf(\"%s 已移动到 %d-%d 行\", check.FilePath, check.CurrentStartLine, check.CurrentEndLine)\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s] %s %s：%s\\n\", check.Status, check.SnippetID, location, check.Message)\n\t\t}\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "check 支持 --json；JSON 报告带有 UTC 的 RFC3339Nano 生成时间戳，且 Checks 包含包括 fresh 在内的全部检查明细。",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 782,
+              "endLine": 782,
+              "quote": "\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            },
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 809,
+              "endLine": 821,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, checkResult{\n\t\t\tOK:          true,\n\t\t\tGeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),\n\t\t\tTotal:       summary.Total,\n\t\t\tFresh:       summary.Fresh,\n\t\t\tChanged:     summary.Changed,\n\t\t\tMoved:       summary.Moved,\n\t\t\tMissing:     summary.Missing,\n\t\t\tUnreadable:  summary.Unreadable,\n\t\t\tChecks:      checks,\n\t\t})\n\t} else {"
+            }
+          ]
+        },
+        {
+          "text": "flag 解析失败或存在位置参数时返回退出码 2，--help 返回 0；获取工作目录或检查失败时，向 stderr 输出错误并返回退出码 1，--json 模式还会写出 ok:false 的 checkResult 错误结构。",
+          "evidence": [
+            {
+              "snippetId": "snip-cb148db64f9f",
+              "startLine": 783,
+              "endLine": 808,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, checkResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 检查代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tchecks, err := snippets.CheckAll(cwd)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tsummary := snippets.SummarizeChecks(checks)"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "check 的 fresh/changed/moved/missing/unreadable 汇总、JSON/文本输出、仅打印非新鲜片段以及基于 Fresh != Total 的退出码 1 都有直接代码证据；runCheck 层未写存储数据。代码还提供 --json 生成时间戳、完整 Checks 明细，以及参数/检查失败时的错误输出和退出码处理。",
+      "createdAt": "2026-12-30T07:10:37.6032696Z"
+    },
+    {
+      "id": "rev-751c4fa985c9",
+      "direction": "down",
+      "logicId": "ann-976fa68bcbdc",
+      "logicHash": "a23b1028730140bd2f0641e9a3f03bf0f14284b3abb1fc794bc81bb27af92f86",
+      "targets": [
+        {
+          "snippetId": "snip-68bee901c7ee",
+          "codeHash": "1b04b4a7d02a2d7909d3822cf52091c46626ed0e129978663507fa6c66773385"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "verify 解析 --base、--config、--json 参数；--help 返回 0，flag 解析失败或存在位置参数时返回退出码 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 841,
+              "endLine": 856,
+              "quote": "func runVerify(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"verify\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tbase := fs.String(\"base\", \"\", \"用于比较的 Git 基线提交\")\n\tconfigPath := fs.String(\"config\", \"\", \"检查条件配置路径，默认 .dieci/verify.json\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "verify 获取当前工作目录并加载配置 verify.LoadConfig(cwd, *configPath)，随后调用 verify.Run(cwd, *base, config) 执行合并前检查。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 864,
+              "endLine": 875,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tconfig, err := verify.LoadConfig(cwd, *configPath)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := verify.Run(cwd, *base, config)\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "文本模式输出“通过/未通过”状态、基线及基线提交、改动文件数与代码行数、活动与受影响代码逻辑数量，并遍历输出每条违规的条件、位置、逻辑 ID 与消息。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 878,
+              "endLine": 899,
+              "quote": "\t} else {\n\t\tstate := \"通过\"\n\t\tif !result.OK {\n\t\t\tstate = \"未通过\"\n\t\t}\n\t\tfmt.Fprintf(stdout, \"合并前检查：%s\\n基线：%s（%s）\\n本次改动：%d 个文件，%d 行代码\\n活动代码逻辑：%d 条，受影响：%d 条\\n\",\n\t\t\tstate, result.Base, result.BaseCommit, result.ChangedFiles, result.ChangedLines,\n\t\t\tresult.ActiveLogics, result.AffectedLogics)\n\t\tfor _, violation := range result.Violations {\n\t\t\tlocation := \"\"\n\t\t\tif violation.Path != \"\" {\n\t\t\t\tlocation += \" \" + violation.Path\n\t\t\t\tif violation.StartLine \u003e 0 {\n\t\t\t\t\tlocation += fmt.Sprintf(\":%d-%d\", violation.StartLine, violation.EndLine)\n\t\t\t\t}\n\t\t\t}\n\t\t\tif violation.LogicID != \"\" {\n\t\t\t\tlocation += \" 代码逻辑 \" + violation.LogicID\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s]%s：%s\\n\", conditionLabel(violation.Condition), location, violation.Message)\n\t\t}\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "检查结果为 !result.OK 时返回退出码 1，否则返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 900,
+              "endLine": 903,
+              "quote": "\tif !result.OK {\n\t\treturn 1\n\t}\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "运行错误（获取目录、加载配置或执行检查失败）经 fail 处理：向 stderr 输出错误并返回退出码 1，--json 模式下同时向 stdout 写出 verifyErrorResult{ok:false,error}。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 857,
+              "endLine": 875,
+              "quote": "\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, verifyErrorResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 合并前检查失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tconfig, err := verify.LoadConfig(cwd, *configPath)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := verify.Run(cwd, *base, config)\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "verify 的 --json 成功模式直接写出 verify.Run 返回的 result 对象；错误模式写出 verifyErrorResult，失败消息固定以“合并前检查失败”为前缀。",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 857,
+              "endLine": 877,
+              "quote": "\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, verifyErrorResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 合并前检查失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tconfig, err := verify.LoadConfig(cwd, *configPath)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := verify.Run(cwd, *base, config)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, result)"
+            }
+          ]
+        },
+        {
+          "text": "违规位置仅在 Path 非空时拼接文件路径，仅在 StartLine\u003e0 时拼接起止行，LogicID 非空时拼接“代码逻辑 + ID”后输出。",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 886,
+              "endLine": 898,
+              "quote": "\t\tfor _, violation := range result.Violations {\n\t\t\tlocation := \"\"\n\t\t\tif violation.Path != \"\" {\n\t\t\t\tlocation += \" \" + violation.Path\n\t\t\t\tif violation.StartLine \u003e 0 {\n\t\t\t\t\tlocation += fmt.Sprintf(\":%d-%d\", violation.StartLine, violation.EndLine)\n\t\t\t\t}\n\t\t\t}\n\t\t\tif violation.LogicID != \"\" {\n\t\t\t\tlocation += \" 代码逻辑 \" + violation.LogicID\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s]%s：%s\\n\", conditionLabel(violation.Condition), location, violation.Message)\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "conditionLabel 将 changedLinesUncovered、affectedNoSnippet、reviewMissing、reviewStale、reviewNotAccepted 五种条件映射为固定中文标签，未知条件原样返回。",
+          "evidence": [
+            {
+              "snippetId": "snip-68bee901c7ee",
+              "startLine": 906,
+              "endLine": 921,
+              "quote": "func conditionLabel(condition string) string {\n\tswitch condition {\n\tcase verify.ConditionChangedLinesUncovered:\n\t\treturn \"改动行未记录\"\n\tcase verify.ConditionAffectedNoSnippet:\n\t\treturn \"受影响代码逻辑没有当前片段\"\n\tcase verify.ConditionReviewMissing:\n\t\treturn \"缺少语义评审\"\n\tcase verify.ConditionReviewStale:\n\t\treturn \"语义评审待复核\"\n\tcase verify.ConditionReviewNotAccepted:\n\t\treturn \"语义评审不通过\"\n\tdefault:\n\t\treturn condition\n\t}\n}"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "verify 的参数解析、配置加载、verify.Run 调用、文本报告的通过状态/改动数量/受影响逻辑/违规列表以及 !result.OK 时退出码 1 均与描述一致；运行错误通过 fail 报错并返回 1。代码还直接输出 JSON result、按条件映射中文违规标签并细化违规位置拼接，描述未完全覆盖。",
+      "createdAt": "2026-12-30T07:10:50.4611328Z"
+    },
+    {
+      "id": "rev-32dfc9032bf1",
+      "direction": "down",
+      "logicId": "ann-71f6418e2172",
+      "logicHash": "2b71c9fb6c86d842c6bbf0474e871d817e60e88d57dae963d6e6b9ae48246e55",
+      "targets": [
+        {
+          "snippetId": "snip-1ff5a3c62553",
+          "codeHash": "7d8491cda09b657651ad1ac2a92cc08e28bf4e2e5730baaa99549c3b3e40d743"
+        },
+        {
+          "snippetId": "snip-42dedd07889b",
+          "codeHash": "3686013aa3ff3970be617faa11106ed1f5aaa8f9a05e9602896a0e3c9ab8ab56"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "runUI 在调用 net.Listen 启动界面之前先调用 webui.ValidateListenAddr(*addr)；校验失败时向 stderr 输出错误并返回退出码 1。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-1ff5a3c62553",
+              "startLine": 212,
+              "endLine": 221,
+              "quote": "\tif err := webui.ValidateListenAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)"
+            }
+          ]
+        },
+        {
+          "text": "ValidateListenAddr 用 net.SplitHostPort 解析 host:port，地址格式不正确时返回错误。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-42dedd07889b",
+              "startLine": 38,
+              "endLine": 42,
+              "quote": "func ValidateListenAddr(addr string) error {\n\thost, _, err := net.SplitHostPort(addr)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"监听地址必须为 host:port，例如 127.0.0.1:4173：%w\", err)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "ValidateListenAddr 允许主机名恰为 localhost 的地址；否则解析 IP，并要求 IP 可解析且满足 ip.IsLoopback()，从而只允许回环地址。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-42dedd07889b",
+              "startLine": 43,
+              "endLine": 50,
+              "quote": "\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"只读界面只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")\n\t}\n\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "校验逻辑允许 localhost、127.0.0.1 及其他回环地址（如 ::1）；0.0.0.0、局域网 IP 等非回环地址会被拒绝。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-42dedd07889b",
+              "startLine": 43,
+              "endLine": 49,
+              "quote": "\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"只读界面只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "ui 的 --addr 默认值为 127.0.0.1:4173；--help 返回 0，flag 解析失败或存在位置参数时返回退出码 2。",
+          "evidence": [
+            {
+              "snippetId": "snip-1ff5a3c62553",
+              "startLine": 199,
+              "endLine": 211,
+              "quote": "\tfs := flag.NewFlagSet(\"ui\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\taddr := fs.String(\"addr\", \"127.0.0.1:4173\", \"只读界面监听地址，仅允许本机回环地址\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "校验通过后读取当前工作目录，用 net.Listen(\"tcp\", *addr) 监听并打印访问 URL、数据目录及退出提示，再以 webui.Handler(cwd) 启动 HTTP 服务；监听失败或服务异常（忽略 http.ErrServerClosed）返回退出码 1，正常结束返回 0。",
+          "evidence": [
+            {
+              "snippetId": "snip-1ff5a3c62553",
+              "startLine": 216,
+              "endLine": 234,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 无法监听 %s：%v\\n\", *addr, err)\n\t\treturn 1\n\t}\n\tdefer listener.Close()\n\tfmt.Fprintf(stdout, \"只读界面：http://%s\\n数据目录：%s/%s\\n按 Ctrl+C 退出。\\n\",\n\t\tlistener.Addr().String(), cwd, \".dieci\")\n\tserver := \u0026http.Server{Handler: webui.Handler(cwd)}\n\tif err := server.Serve(listener); err != nil \u0026\u0026 !errors.Is(err, http.ErrServerClosed) {\n\t\tfmt.Fprintf(stderr, \"dieci: 界面服务失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "ValidateListenAddr 对格式错误和地址不合规分别给出不同错误信息，回环地址限制的报错明确列出 127.0.0.1、::1 与 localhost。",
+          "evidence": [
+            {
+              "snippetId": "snip-42dedd07889b",
+              "startLine": 39,
+              "endLine": 48,
+              "quote": "\thost, _, err := net.SplitHostPort(addr)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"监听地址必须为 host:port，例如 127.0.0.1:4173：%w\", err)\n\t}\n\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"只读界面只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "代码与描述一致：runUI 在监听前调用 ValidateListenAddr，后者只接受 localhost 或 ip.IsLoopback() 为真的地址，拒绝格式错误、0.0.0.0 与局域网地址。描述未涵盖默认地址 127.0.0.1:4173、监听/服务失败退出码与启动后的实际服务流程。",
+      "createdAt": "2026-12-30T07:11:04.3947706Z"
+    },
+    {
+      "id": "rev-b0c0c4aee6f4",
+      "direction": "down",
+      "logicId": "ann-52a32532530f",
+      "logicHash": "5b608f54302bdc6c92899774461eff832397e180cc468dd3663a1f1a600f627e",
+      "targets": [
+        {
+          "snippetId": "snip-006701bba06e",
+          "codeHash": "d77902e0cf101222f0393d208670e67250f4ef76a62fe1aa1503b5c3bfbbc8b0"
+        },
+        {
+          "snippetId": "snip-2b8552c141f6",
+          "codeHash": "d7a8d9e4100c7d2743f6518905faa19eb13eff72ba782c8c4625147dd9ddad0d"
+        },
+        {
+          "snippetId": "snip-aba087f2140c",
+          "codeHash": "db4f107f867d43250b66feede4844f208325ba1c844516e15b287ab0f7dc3e5f"
+        },
+        {
+          "snippetId": "snip-f5aad00ba670",
+          "codeHash": "ea7ad951ed87f3effd4e50d04b1e698beba8ab35263887b6e441d30685cf5d74"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "NewHandler 的 mux 仅注册 /api/review/prompt、/api/review 两个接口以及返回 404 的兜底 \"/\" 路由，没有评审历史、源码读取、数据写入或 Git 操作的其它路由。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 56,
+              "endLine": 113,
+              "quote": "\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tlogicID := strings.TrimSpace(r.URL.Query().Get(\"logic\"))\n\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn\n\t\t}\n\t\tprompt, err := reviews.BuildPrompt(root, logicID)\n\t\tif err != nil {\n\t\t\twriteError(w, promptErrorStatus(err), err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, promptResponse{OK: true, Prompt: \u0026prompt})\n\t})\n\n\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)\n\t\tvar input reviews.Input\n\t\tdecoder := json.NewDecoder(r.Body)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 无效：\"+err.Error())\n\t\t\treturn\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 后有多余内容\")\n\t\t\treturn\n\t\t}\n\t\tinput.Reviewer = reviews.Reviewer{Type: reviews.ReviewerAI, Name: reviewerName}\n\t\treview, err := reviews.Add(root, input)\n\t\tif err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})\n\t})\n\n\tmux.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteError(w, http.StatusNotFound, \"未知接口\")\n\t})\n\treturn mux, nil"
+            }
+          ]
+        },
+        {
+          "text": "GET /api/review/prompt 在授权后读取并去除空白 logic 查询参数，为空返回 400；调用 reviews.BuildPrompt(root, logicID)，成功时返回 200 和 promptResponse{ok:true,prompt}。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 66,
+              "endLine": 76,
+              "quote": "\t\tlogicID := strings.TrimSpace(r.URL.Query().Get(\"logic\"))\n\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn\n\t\t}\n\t\tprompt, err := reviews.BuildPrompt(root, logicID)\n\t\tif err != nil {\n\t\t\twriteError(w, promptErrorStatus(err), err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, promptResponse{OK: true, Prompt: \u0026prompt})"
+            }
+          ]
+        },
+        {
+          "text": "描述称该接口返回“该代码逻辑当前新鲜的评审输入”，但给定片段只展示对 reviews.BuildPrompt 的调用，未展示其如何过滤过期片段，因此无法确认“当前新鲜”这一细节。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "POST /api/review 用 http.MaxBytesReader 将请求体限制为 MaxBodyBytes（8\u003c\u003c20 字节），将 JSON 解码到 reviews.Input，启用 DisallowUnknownFields；非法 JSON 或 JSON 后有尾随内容均返回 400。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 20,
+              "endLine": 20,
+              "quote": "\tMaxBodyBytes = 8 \u003c\u003c 20"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 88,
+              "endLine": 100,
+              "quote": "\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)\n\t\tvar input reviews.Input\n\t\tdecoder := json.NewDecoder(r.Body)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 无效：\"+err.Error())\n\t\t\treturn\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 后有多余内容\")\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "POST /api/review 解码后把 input.Reviewer 覆盖为 {Type: ReviewerAI, Name: reviewerName}，再调用 reviews.Add 写入评审记录；成功返回 200 和 reviewResponse{ok:true,review,path}，路径为 .dieci/reviews.json。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 21,
+              "endLine": 21,
+              "quote": "\tReviewPath   = \".dieci/reviews.json\""
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 101,
+              "endLine": 107,
+              "quote": "\t\tinput.Reviewer = reviews.Reviewer{Type: reviews.ReviewerAI, Name: reviewerName}\n\t\treview, err := reviews.Add(root, input)\n\t\tif err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})"
+            }
+          ]
+        },
+        {
+          "text": "prompt 端点只接受 GET、review 端点只接受 POST；方法不符时返回 405，并设置 Allow 响应头为对应方法。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 57,
+              "endLine": 61,
+              "quote": "\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 79,
+              "endLine": 83,
+              "quote": "\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 138,
+              "endLine": 141,
+              "quote": "func methodNotAllowed(w http.ResponseWriter, allowed string) {\n\tw.Header().Set(\"Allow\", allowed)\n\twriteError(w, http.StatusMethodNotAllowed, \"只支持 \"+allowed)\n}"
+            }
+          ]
+        },
+        {
+          "text": "两个接口在处理前均调用 authorized 校验 Authorization 头：要求以大小写不敏感的 \"Bearer \" 开头且长度大于前缀、令牌去除空白后与配置令牌进行常量时间比较；失败返回 401 并设置 WWW-Authenticate 头。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 62,
+              "endLine": 65,
+              "quote": "\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 84,
+              "endLine": 87,
+              "quote": "\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 123,
+              "endLine": 135,
+              "quote": "func authorized(r *http.Request, token string) bool {\n\theader := r.Header.Get(\"Authorization\")\n\tconst prefix = \"Bearer \"\n\tif len(header) \u003c= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {\n\t\treturn false\n\t}\n\tprovided := strings.TrimSpace(header[len(prefix):])\n\treturn subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1\n}\n\nfunc unauthorized(w http.ResponseWriter) {\n\tw.Header().Set(\"WWW-Authenticate\", `Bearer realm=\"dieci review api\"`)\n\twriteError(w, http.StatusUnauthorized, \"未授权\")"
+            }
+          ]
+        },
+        {
+          "text": "NewHandler 拒绝去除空白后仍为空的令牌；请求侧缺失 Authorization、缺少 Bearer 前缀或令牌为空都无法通过 authorized 校验。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 44,
+              "endLine": 48,
+              "quote": "\ttoken = strings.TrimSpace(token)\n\treviewerName = strings.TrimSpace(reviewerName)\n\tif token == \"\" {\n\t\treturn nil, errors.New(\"评审 API 必须设置访问令牌\")\n\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 123,
+              "endLine": 130,
+              "quote": "func authorized(r *http.Request, token string) bool {\n\theader := r.Header.Get(\"Authorization\")\n\tconst prefix = \"Bearer \"\n\tif len(header) \u003c= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {\n\t\treturn false\n\t}\n\tprovided := strings.TrimSpace(header[len(prefix):])\n\treturn subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1"
+            }
+          ]
+        },
+        {
+          "text": "writeJSON 为所有成功和错误响应设置 Cache-Control: no-store，因此响应不会被缓存。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 143,
+              "endLine": 154,
+              "quote": "func writeError(w http.ResponseWriter, status int, message string) {\n\twriteJSON(w, status, errorResponse{OK: false, Error: message})\n}\n\nfunc writeJSON(w http.ResponseWriter, status int, value any) {\n\tw.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n\tw.Header().Set(\"Cache-Control\", \"no-store\")\n\tw.WriteHeader(status)\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\t_ = encoder.Encode(value)\n}"
+            }
+          ]
+        },
+        {
+          "text": "review api 启动参数 --reviewer-name 指定评审人（默认 review-api），去除空白后为空会报错；--token 为空时调用 GenerateToken 生成一次性令牌，否则使用给定令牌。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 720,
+              "endLine": 722,
+              "quote": "\taddr := fs.String(\"addr\", \"127.0.0.1:4175\", \"评审 API 监听地址，仅允许本机回环地址\")\n\ttokenFlag := fs.String(\"token\", \"\", \"访问令牌；省略时生成本次运行的一次性令牌\")\n\treviewerName := fs.String(\"reviewer-name\", \"review-api\", \"写入评审记录的评审人名称\")"
+            },
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 737,
+              "endLine": 750,
+              "quote": "\treviewer := strings.TrimSpace(*reviewerName)\n\tif reviewer == \"\" {\n\t\tfmt.Fprintln(stderr, \"dieci: --reviewer-name 不能为空\")\n\t\treturn 1\n\t}\n\ttoken := strings.TrimSpace(*tokenFlag)\n\tif token == \"\" {\n\t\tgenerated, err := reviewapi.GenerateToken()\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\ttoken = generated\n\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 156,
+              "endLine": 162,
+              "quote": "func GenerateToken() (string, error) {\n\tbuffer := make([]byte, 32)\n\tif _, err := rand.Read(buffer); err != nil {\n\t\treturn \"\", fmt.Errorf(\"生成评审 API 访问令牌失败：%w\", err)\n\t}\n\treturn hex.EncodeToString(buffer), nil\n}"
+            }
+          ]
+        },
+        {
+          "text": "review api 在监听前调用 ValidateLoopbackAddr；该函数拆分 host:port，要求端口非空，仅接受 host 为 localhost 或解析后的 IP 满足 IsLoopback() 的地址。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 733,
+              "endLine": 736,
+              "quote": "\tif err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 164,
+              "endLine": 179,
+              "quote": "func ValidateLoopbackAddr(addr string) error {\n\thost, port, err := net.SplitHostPort(addr)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"监听地址必须为 host:port，例如 127.0.0.1:4175：%w\", err)\n\t}\n\tif strings.TrimSpace(port) == \"\" {\n\t\treturn errors.New(\"监听地址必须包含端口\")\n\t}\n\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"评审 API 只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")\n\t}\n\treturn nil"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "错误响应统一为 {ok:false,error}；缺少 logic 参数返回 400；BuildPrompt 错误信息包含“代码逻辑不存在”时返回 404，否则 400；401 设置 WWW-Authenticate，405 设置 Allow，成功评审响应固定 path=.dieci/reviews.json。",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 67,
+              "endLine": 69,
+              "quote": "\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 107,
+              "endLine": 107,
+              "quote": "\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 116,
+              "endLine": 145,
+              "quote": "func promptErrorStatus(err error) int {\n\tif strings.Contains(err.Error(), \"代码逻辑不存在\") {\n\t\treturn http.StatusNotFound\n\t}\n\treturn http.StatusBadRequest\n}\n\nfunc authorized(r *http.Request, token string) bool {\n\theader := r.Header.Get(\"Authorization\")\n\tconst prefix = \"Bearer \"\n\tif len(header) \u003c= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {\n\t\treturn false\n\t}\n\tprovided := strings.TrimSpace(header[len(prefix):])\n\treturn subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1\n}\n\nfunc unauthorized(w http.ResponseWriter) {\n\tw.Header().Set(\"WWW-Authenticate\", `Bearer realm=\"dieci review api\"`)\n\twriteError(w, http.StatusUnauthorized, \"未授权\")\n}\n\nfunc methodNotAllowed(w http.ResponseWriter, allowed string) {\n\tw.Header().Set(\"Allow\", allowed)\n\twriteError(w, http.StatusMethodNotAllowed, \"只支持 \"+allowed)\n}\n\nfunc writeError(w http.ResponseWriter, status int, message string) {\n\twriteJSON(w, status, errorResponse{OK: false, Error: message})\n}"
+            }
+          ]
+        },
+        {
+          "text": "NewHandler 校验令牌非空、评审人名称非空且不超过 200 个 Unicode 字符；GenerateToken 用 crypto/rand 读取 32 字节并编码为十六进制字符串。",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 44,
+              "endLine": 54,
+              "quote": "\ttoken = strings.TrimSpace(token)\n\treviewerName = strings.TrimSpace(reviewerName)\n\tif token == \"\" {\n\t\treturn nil, errors.New(\"评审 API 必须设置访问令牌\")\n\t}\n\tif reviewerName == \"\" {\n\t\treturn nil, errors.New(\"评审人名称不能为空\")\n\t}\n\tif utf8.RuneCountInString(reviewerName) \u003e 200 {\n\t\treturn nil, errors.New(\"评审人名称太长（最多 200 字符）\")\n\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 156,
+              "endLine": 162,
+              "quote": "func GenerateToken() (string, error) {\n\tbuffer := make([]byte, 32)\n\tif _, err := rand.Read(buffer); err != nil {\n\t\treturn \"\", fmt.Errorf(\"生成评审 API 访问令牌失败：%w\", err)\n\t}\n\treturn hex.EncodeToString(buffer), nil\n}"
+            }
+          ]
+        },
+        {
+          "text": "review api 默认监听 127.0.0.1:4175；--help 返回 0，flag 解析失败或存在位置参数返回 2；启动后打印 API URL、两个端点、Bearer 令牌与评审人，HTTP 服务设置 ReadHeaderTimeout=5s，监听或服务失败返回 1。",
+          "evidence": [
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 717,
+              "endLine": 777,
+              "quote": "func runReviewAPI(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review api\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\taddr := fs.String(\"addr\", \"127.0.0.1:4175\", \"评审 API 监听地址，仅允许本机回环地址\")\n\ttokenFlag := fs.String(\"token\", \"\", \"访问令牌；省略时生成本次运行的一次性令牌\")\n\treviewerName := fs.String(\"reviewer-name\", \"review-api\", \"写入评审记录的评审人名称\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tif err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\treviewer := strings.TrimSpace(*reviewerName)\n\tif reviewer == \"\" {\n\t\tfmt.Fprintln(stderr, \"dieci: --reviewer-name 不能为空\")\n\t\treturn 1\n\t}\n\ttoken := strings.TrimSpace(*tokenFlag)\n\tif token == \"\" {\n\t\tgenerated, err := reviewapi.GenerateToken()\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\ttoken = generated\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\thandler, err := reviewapi.NewHandler(cwd, token, reviewer)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 无法监听 %s：%v\\n\", *addr, err)\n\t\treturn 1\n\t}\n\tdefer listener.Close()\n\tfmt.Fprintf(stdout, \"评审 API：http://%s\\n\", listener.Addr().String())\n\tfmt.Fprintln(stdout, \"获取输入：GET /api/review/prompt?logic=\u003c代码逻辑ID\u003e\")\n\tfmt.Fprintln(stdout, \"提交评审：POST /api/review\")\n\tfmt.Fprintf(stdout, \"访问令牌：Bearer %s\\n评审人：%s\\n只开放这两个接口，按 Ctrl+C 退出。\\n\", token, reviewer)\n\tserver := \u0026http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}\n\tif err := server.Serve(listener); err != nil \u0026\u0026 !errors.Is(err, http.ErrServerClosed) {\n\t\tfmt.Fprintf(stderr, \"dieci: 评审 API 服务失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\treturn 0\n}"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "评审 API 的端点、Bearer 鉴权、no-store 缓存头、8 MiB 请求体限制、JSON 解码与尾随内容校验、评审人覆盖、令牌生成/复用、回环地址限制均有直接证据。唯一证据不足的是 GET /api/review/prompt 返回结果“当前新鲜”的过滤语义由未展示的 reviews.BuildPrompt 决定；描述未覆盖具体的 400/401/404/405 响应语义、评审人长度上限与启动细节。",
+      "createdAt": "2026-12-30T07:11:59.8596356Z"
+    },
+    {
+      "id": "rev-a7da81405b3d",
+      "direction": "down",
+      "logicId": "ann-70e759dd6dcf",
+      "logicHash": "7a541d1d8c8fe344be0e8420c4033cd76fe4eb29a5e7c23c3007af1f3b855000",
+      "targets": [
+        {
+          "snippetId": "snip-73c2cf5d8e1b",
+          "codeHash": "32abd7fb2a31ab14f846e529fc8b61312cd64ebf7922a8ff6a773595a403b6b1"
+        },
+        {
+          "snippetId": "snip-c1ec2dcd5f91",
+          "codeHash": "55187080a83f66ad83570d894bf6b027c37458146350c24b81de680cc98b5de6"
+        },
+        {
+          "snippetId": "snip-d7eed2055e3d",
+          "codeHash": "c94d9571fabcdb2af9b9f4179e683cb9df02461f8f87a796d72122d0d0ad5f31"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "测试检查 GET prompt 接口在未携带 Authorization 和携带错误令牌时都返回 401 未授权。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 78,
+              "endLine": 86,
+              "quote": "\tpromptURL := server.URL + \"/api/review/prompt?logic=\" + url.QueryEscape(logicID)\n\tstatus, body, header := apiRequest(t, http.MethodGet, promptURL, \"\", \"\")\n\tif status != http.StatusUnauthorized || header.Get(\"Cache-Control\") != \"no-store\" {\n\t\tt.Fatalf(\"missing token status=%d header=%v body=%s\", status, header, body)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodGet, promptURL, \"wrong-token\", \"\")\n\tif status != http.StatusUnauthorized {\n\t\tt.Fatalf(\"wrong token status=%d body=%s\", status, body)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试以有效令牌获取 prompt 并验证返回对应的评审输入，随后据此构造评审 JSON 提交到 POST /api/review。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 88,
+              "endLine": 121,
+              "quote": "\tstatus, body, header = apiRequest(t, http.MethodGet, promptURL, \"secret-token\", \"\")\n\tif status != http.StatusOK || header.Get(\"Content-Type\") != \"application/json; charset=utf-8\" {\n\t\tt.Fatalf(\"prompt status=%d header=%v body=%s\", status, header, body)\n\t}\n\tvar promptEnvelope promptResponse\n\tif err := json.Unmarshal(body, \u0026promptEnvelope); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !promptEnvelope.OK || promptEnvelope.Prompt == nil ||\n\t\tpromptEnvelope.Prompt.Logic.ID != logicID ||\n\t\tlen(promptEnvelope.Prompt.Snippets) != 1 {\n\t\tt.Fatalf(\"unexpected prompt response: %s\", body)\n\t}\n\tprompt := promptEnvelope.Prompt\n\tinput := reviews.Input{\n\t\tDirection: prompt.Direction,\n\t\tLogicID:   prompt.Logic.ID,\n\t\tLogicHash: prompt.Logic.LogicHash,\n\t\tTargets: []reviews.Target{{\n\t\t\tSnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,\n\t\t}},\n\t\tReviewer: reviews.Reviewer{Type: reviews.ReviewerHuman, Name: \"client-supplied\"},\n\t\tClaims: []reviews.ClaimInput{{\n\t\t\tText: \"金额大于零时返回 true。\", Status: reviews.ClaimSupported,\n\t\t\tEvidence: []reviews.EvidenceInput{{\n\t\t\t\tSnippetID: prompt.Snippets[0].SnippetID, StartLine: 4, EndLine: 4,\n\t\t\t}},\n\t\t}},\n\t}\n\treviewJSON, err := json.Marshal(input)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"secret-token\", string(reviewJSON))"
+            }
+          ]
+        },
+        {
+          "text": "提交 JSON 中显式放入 Reviewer{Type: human, Name: \"client-supplied\"}，提交后测试断言响应评审人为 Type=AI、Name=review-api-test，验证服务端设置并覆盖请求中的评审人。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 102,
+              "endLine": 133,
+              "quote": "\tinput := reviews.Input{\n\t\tDirection: prompt.Direction,\n\t\tLogicID:   prompt.Logic.ID,\n\t\tLogicHash: prompt.Logic.LogicHash,\n\t\tTargets: []reviews.Target{{\n\t\t\tSnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,\n\t\t}},\n\t\tReviewer: reviews.Reviewer{Type: reviews.ReviewerHuman, Name: \"client-supplied\"},\n\t\tClaims: []reviews.ClaimInput{{\n\t\t\tText: \"金额大于零时返回 true。\", Status: reviews.ClaimSupported,\n\t\t\tEvidence: []reviews.EvidenceInput{{\n\t\t\t\tSnippetID: prompt.Snippets[0].SnippetID, StartLine: 4, EndLine: 4,\n\t\t\t}},\n\t\t}},\n\t}\n\treviewJSON, err := json.Marshal(input)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"secret-token\", string(reviewJSON))\n\tif status != http.StatusOK {\n\t\tt.Fatalf(\"submit status=%d body=%s\", status, body)\n\t}\n\tvar result reviewResponse\n\tif err := json.Unmarshal(body, \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !result.OK || result.Review == nil || result.Review.Verdict != reviews.VerdictConsistent ||\n\t\tresult.Review.Reviewer.Type != reviews.ReviewerAI ||\n\t\tresult.Review.Reviewer.Name != \"review-api-test\" || result.Path != ReviewPath {\n\t\tt.Fatalf(\"unexpected review response: %s\", body)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试断言有效提交返回 200、reviewResponse.OK 为真、评审结论为 consistent、Path 为 ReviewPath，并通过 reviews.ListStates 确认保存了 1 条且有效的评审。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 121,
+              "endLine": 140,
+              "quote": "\tstatus, body, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"secret-token\", string(reviewJSON))\n\tif status != http.StatusOK {\n\t\tt.Fatalf(\"submit status=%d body=%s\", status, body)\n\t}\n\tvar result reviewResponse\n\tif err := json.Unmarshal(body, \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !result.OK || result.Review == nil || result.Review.Verdict != reviews.VerdictConsistent ||\n\t\tresult.Review.Reviewer.Type != reviews.ReviewerAI ||\n\t\tresult.Review.Reviewer.Name != \"review-api-test\" || result.Path != ReviewPath {\n\t\tt.Fatalf(\"unexpected review response: %s\", body)\n\t}\n\tstates, err := reviews.ListStates(root, logicID)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(states) != 1 || !states[0].Valid {\n\t\tt.Fatalf(\"submitted review is not valid: %#v\", states)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试验证错误方法：POST /api/review/prompt 与 GET /api/review 均返回 405。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 142,
+              "endLine": 149,
+              "quote": "\tstatus, _, _ = apiRequest(t, http.MethodPost, promptURL, \"secret-token\", \"{}\")\n\tif status != http.StatusMethodNotAllowed {\n\t\tt.Fatalf(\"POST prompt status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review\", \"secret-token\", \"\")\n\tif status != http.StatusMethodNotAllowed {\n\t\tt.Fatalf(\"GET review status=%d\", status)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试验证未暴露其它能力：GET /api/review/list 与 POST /api/annotate 均返回 404。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 150,
+              "endLine": 157,
+              "quote": "\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/list\", \"secret-token\", \"\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"review list endpoint status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/annotate\", \"secret-token\", \"{}\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"annotation endpoint status=%d\", status)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试验证非法 JSON（\"{\"）返回 400、带尾随内容的 JSON（\"{} {}\"）返回 400，以及提交时缺少令牌返回 401。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 177,
+              "endLine": 188,
+              "quote": "\tstatus, _, _ := apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", \"{\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"invalid JSON status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", \"{} {}\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"trailing JSON status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"\", \"{}\")\n\tif status != http.StatusUnauthorized {\n\t\tt.Fatalf(\"missing token submission status=%d\", status)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试构造长度为 MaxBodyBytes+1 字节的请求体提交到 /api/review，并断言返回 400，覆盖超过大小限制的请求体。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 189,
+              "endLine": 193,
+              "quote": "\ttooLarge := bytes.Repeat([]byte(\"a\"), MaxBodyBytes+1)\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", string(tooLarge))\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"oversized body status=%d\", status)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "TestValidateLoopbackAddr 分别用允许地址和拒绝地址两组用例覆盖回环监听地址校验。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 223,
+              "endLine": 236,
+              "quote": "func TestValidateLoopbackAddr(t *testing.T) {\n\tgood := []string{\"127.0.0.1:4175\", \"localhost:4175\", \"[::1]:4175\", \"127.0.0.1:0\"}\n\tfor _, addr := range good {\n\t\tif err := ValidateLoopbackAddr(addr); err != nil {\n\t\t\tt.Fatalf(\"%s should be allowed: %v\", addr, err)\n\t\t}\n\t}\n\tbad := []string{\"0.0.0.0:4175\", \"192.168.1.2:4175\", \":4175\", \"127.0.0.1\", \"http://127.0.0.1\", \"127.0.0.1:\"}\n\tfor _, addr := range bad {\n\t\tif err := ValidateLoopbackAddr(addr); err == nil {\n\t\t\tt.Fatalf(\"%s should be rejected\", addr)\n\t\t}\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "TestGenerateToken 调用 GenerateToken 两次，断言两令牌长度均为 64 且互不相同，覆盖令牌生成。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 209,
+              "endLine": 221,
+              "quote": "func TestGenerateToken(t *testing.T) {\n\tfirst, err := GenerateToken()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tsecond, err := GenerateToken()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(first) != 64 || len(second) != 64 || first == second {\n\t\tt.Fatalf(\"unexpected tokens: %q %q\", first, second)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "TestCLIReviewAPIRejectsInvalidStartupOptions 覆盖 review api 命令：--addr 0.0.0.0:4175 返回退出码 1 且 stderr 含“只能绑定本机回环地址”，--reviewer-name \" \" 返回退出码 1 且 stderr 含“--reviewer-name 不能为空”。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-d7eed2055e3d",
+              "startLine": 524,
+              "endLine": 537,
+              "quote": "func TestCLIReviewAPIRejectsInvalidStartupOptions(t *testing.T) {\n\tt.Chdir(t.TempDir())\n\tif code, _, errOut := run(t, \"\", \"init\"); code != 0 {\n\t\tt.Fatalf(\"init failed: %s\", errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"review\", \"api\", \"--addr\", \"0.0.0.0:4175\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"只能绑定本机回环地址\") {\n\t\tt.Fatalf(\"non-loopback API unexpected: %d %q\", code, errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"review\", \"api\", \"--addr\", \"127.0.0.1:0\", \"--reviewer-name\", \" \"); code != 1 ||\n\t\t!strings.Contains(errOut, \"--reviewer-name 不能为空\") {\n\t\tt.Fatalf(\"empty reviewer unexpected: %d %q\", code, errOut)\n\t}\n}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "测试还断言未授权响应的 Cache-Control 为 no-store、成功 prompt 响应的 Content-Type 为 application/json; charset=utf-8；并验证 prompt envelope 的 OK、Logic.ID、片段数量以及提交后 verdict=consistent、Path=ReviewPath 和持久化状态为 1 条有效评审。",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 78,
+              "endLine": 100,
+              "quote": "\tpromptURL := server.URL + \"/api/review/prompt?logic=\" + url.QueryEscape(logicID)\n\tstatus, body, header := apiRequest(t, http.MethodGet, promptURL, \"\", \"\")\n\tif status != http.StatusUnauthorized || header.Get(\"Cache-Control\") != \"no-store\" {\n\t\tt.Fatalf(\"missing token status=%d header=%v body=%s\", status, header, body)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodGet, promptURL, \"wrong-token\", \"\")\n\tif status != http.StatusUnauthorized {\n\t\tt.Fatalf(\"wrong token status=%d body=%s\", status, body)\n\t}\n\n\tstatus, body, header = apiRequest(t, http.MethodGet, promptURL, \"secret-token\", \"\")\n\tif status != http.StatusOK || header.Get(\"Content-Type\") != \"application/json; charset=utf-8\" {\n\t\tt.Fatalf(\"prompt status=%d header=%v body=%s\", status, header, body)\n\t}\n\tvar promptEnvelope promptResponse\n\tif err := json.Unmarshal(body, \u0026promptEnvelope); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !promptEnvelope.OK || promptEnvelope.Prompt == nil ||\n\t\tpromptEnvelope.Prompt.Logic.ID != logicID ||\n\t\tlen(promptEnvelope.Prompt.Snippets) != 1 {\n\t\tt.Fatalf(\"unexpected prompt response: %s\", body)\n\t}"
+            },
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 121,
+              "endLine": 140,
+              "quote": "\tstatus, body, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"secret-token\", string(reviewJSON))\n\tif status != http.StatusOK {\n\t\tt.Fatalf(\"submit status=%d body=%s\", status, body)\n\t}\n\tvar result reviewResponse\n\tif err := json.Unmarshal(body, \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !result.OK || result.Review == nil || result.Review.Verdict != reviews.VerdictConsistent ||\n\t\tresult.Review.Reviewer.Type != reviews.ReviewerAI ||\n\t\tresult.Review.Reviewer.Name != \"review-api-test\" || result.Path != ReviewPath {\n\t\tt.Fatalf(\"unexpected review response: %s\", body)\n\t}\n\tstates, err := reviews.ListStates(root, logicID)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(states) != 1 || !states[0].Valid {\n\t\tt.Fatalf(\"submitted review is not valid: %#v\", states)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "TestHandlerConfiguration 额外验证 NewHandler 拒绝空令牌、空白评审人名称以及 201 个字符的评审人名称（长度上限为 200）。",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 196,
+              "endLine": 207,
+              "quote": "func TestHandlerConfiguration(t *testing.T) {\n\troot := t.TempDir()\n\tif _, err := NewHandler(root, \"\", \"reviewer\"); err == nil {\n\t\tt.Fatal(\"empty token accepted\")\n\t}\n\tif _, err := NewHandler(root, \"token\", \"  \"); err == nil {\n\t\tt.Fatal(\"empty reviewer accepted\")\n\t}\n\tif _, err := NewHandler(root, \"token\", strings.Repeat(\"x\", 201)); err == nil {\n\t\tt.Fatal(\"long reviewer accepted\")\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "回环地址测试用例具体允许 127.0.0.1:4175、localhost:4175、[::1]:4175、127.0.0.1:0，拒绝 0.0.0.0:4175、192.168.1.2:4175、:4175、缺少端口的 127.0.0.1、带 http:// 前缀和空端口的 127.0.0.1:。",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 223,
+              "endLine": 236,
+              "quote": "func TestValidateLoopbackAddr(t *testing.T) {\n\tgood := []string{\"127.0.0.1:4175\", \"localhost:4175\", \"[::1]:4175\", \"127.0.0.1:0\"}\n\tfor _, addr := range good {\n\t\tif err := ValidateLoopbackAddr(addr); err != nil {\n\t\t\tt.Fatalf(\"%s should be allowed: %v\", addr, err)\n\t\t}\n\t}\n\tbad := []string{\"0.0.0.0:4175\", \"192.168.1.2:4175\", \":4175\", \"127.0.0.1\", \"http://127.0.0.1\", \"127.0.0.1:\"}\n\tfor _, addr := range bad {\n\t\tif err := ValidateLoopbackAddr(addr); err == nil {\n\t\t\tt.Fatalf(\"%s should be rejected\", addr)\n\t\t}\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试还验证 prompt 接口缺少 logic 参数时返回 400，以及 logic ID 不存在时返回 404。",
+          "evidence": [
+            {
+              "snippetId": "snip-c1ec2dcd5f91",
+              "startLine": 158,
+              "endLine": 165,
+              "quote": "\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/prompt\", \"secret-token\", \"\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"missing logic status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/prompt?logic=ann-missing\", \"secret-token\", \"\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"missing logic ID status=%d\", status)\n\t}"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "描述中的测试覆盖点均有直接代码证据：仅暴露 prompt/review 能力、缺失与错误令牌、未知路径、错误方法、非法/尾随 JSON、超限请求体、服务端覆盖评审人、回环地址校验、令牌生成，以及 CLI 拒绝非回环地址和空白评审人。测试还断言缓存/内容类型、响应结构与持久化结果、Handler 配置边界和更细的地址用例，描述未展开。",
+      "createdAt": "2026-12-30T07:12:31.9521205Z"
+    },
+    {
+      "id": "rev-20719ea69c16",
+      "direction": "down",
+      "logicId": "ann-00aec16a2ded",
+      "logicHash": "33d0a38fa05b43024f9c2811353b5f4b9e20e4aec9d10ce73d6af45b0259e694",
+      "targets": [
+        {
+          "snippetId": "snip-49ae2801890e",
+          "codeHash": "c235a5084d2cc3d707f640bd0fa4ca8a799365594171a377cde2bb26f5776132"
+        },
+        {
+          "snippetId": "snip-899eee8f8b24",
+          "codeHash": "433cdda731a02b39264b17ebbbb9af27233ff896103d56cc03e1d712c170a0ef"
+        },
+        {
+          "snippetId": "snip-c97bafd5241d",
+          "codeHash": "5ce738e9fb119c8887fdb567c19cadeaa8e0c7635af4c3d62071e770683dafd0"
+        },
+        {
+          "snippetId": "snip-f02787dd456b",
+          "codeHash": "ad17f1ea69ec7c09a73996323e1637cfaf6d9e9ac75e16c60855f080c09d1618"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "CLI 包以 Version 常量保存版本号 \"0.6.0\"，并保存 rootUsage、annotateUsage、recordUsage、reviewUsage 四份用法文本。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 23,
+              "endLine": 23,
+              "quote": "const Version = \"0.6.0\""
+            },
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 25,
+              "endLine": 82,
+              "quote": "const rootUsage = `dieci 记录代码逻辑描述和真实代码片段。\n\n用法：\n  dieci init\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]   # 从 stdin 读取 {kind,title,statement}\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]   # 从 stdin 读取 {id,title,statement}\n  dieci annotate list [--json]\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c文件\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e [--relation implements] [--json]\n  dieci check [--json]                         # 检查当前文件与已保存代码片段是否一致\n  dieci review prompt --logic \u003c代码逻辑ID\u003e      # 输出 JSON 评审输入包\n  dieci review add --from-json [--json]        # 从 stdin 读取一条评审 JSON\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175]     # 启动评审专用 API\n  dieci verify --base \u003cGit基线\u003e [--config \u003c配置路径\u003e] [--json]   # 合并前检查\n  dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面\n  dieci version\n\n当前版本只处理两层：\n- 代码逻辑描述（kind=logic）：说清一段代码在什么条件下做什么、输入输出、副作用和边界。\n- 代码片段：保存工作区文件的实际行范围、代码原文、内容指纹和采集时间。\n\n代码逻辑描述保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json。\nrecord 读取工作区当前文件；不读取 Git commit，不修改代码。\ncheck 只检测漂移，不自动更新片段。其他内容写入仍走 CLI。\n语义评审由 AI 通过 review 命令读写；页面只读展示结果。\nverify 比较基线提交到 HEAD 的代码改动，只使用 Git diff，不在数据里保存 commit。\n`\n\nconst annotateUsage = `用法：\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]\n  dieci annotate list [--json]\n`\n\nconst recordUsage = `用法：\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c工作区相对路径\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e\n               [--relation implements|supports|tests|references] [--json]\n\n读取文件的实际行范围（从 1 开始，含首尾），保存代码原文、哈希与采集时间。\n--logic 可以重复；每个代码片段至少关联一条 kind=logic 的代码逻辑描述。\n不读取 Git commit，不要求文件已提交，不修改代码。\n`\n\nconst reviewUsage = `用法：\n  dieci review prompt --logic \u003c代码逻辑ID\u003e\n  dieci review add --from-json [--json]\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175] [--token \u003c令牌\u003e] [--reviewer-name \u003c名字\u003e]\n\nprompt 输出 JSON 评审输入包，只包含当前仍然新鲜的关联代码片段。\nadd 从 stdin 读取评审 JSON，校验目标、哈希、证据行号后写入 .dieci/reviews.json。\nlist 显示评审记录；内容或代码变化后的旧评审会标记为待复核。\napi 只启动评审输入和评审提交接口，供评审 AI 通过 HTTP 调用。\n`"
+            }
+          ]
+        },
+        {
+          "text": "包内定义 addResult、recordResult、listResult、checkResult、updateInput、reviewAddResult、reviewListResult、reviewPromptResult、verifyErrorResult 等命令结果或输入结构，供 JSON 序列化使用。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f02787dd456b",
+              "startLine": 84,
+              "endLine": 151,
+              "quote": "type addResult struct {\n\tOK    bool                    `json:\"ok\"`\n\tLogic *annotations.Annotation `json:\"logic,omitempty\"`\n\tPath  string                  `json:\"path,omitempty\"`\n\tError string                  `json:\"error,omitempty\"`\n}\n\ntype recordResult struct {\n\tOK          bool                 `json:\"ok\"`\n\tSnippet     *snippets.Snippet    `json:\"snippet,omitempty\"`\n\tCreated     bool                 `json:\"created,omitempty\"`\n\tAddedLogics []snippets.LogicLink `json:\"addedLogics,omitempty\"`\n\tSkipped     int                  `json:\"skipped,omitempty\"`\n\tPath        string               `json:\"path,omitempty\"`\n\tError       string               `json:\"error,omitempty\"`\n}\n\ntype listResult struct {\n\tSchemaVersion int                      `json:\"schemaVersion\"`\n\tAnnotations   []annotations.Annotation `json:\"annotations\"`\n\tSnippets      []snippets.Snippet       `json:\"snippets\"`\n}\n\ntype checkResult struct {\n\tOK          bool             `json:\"ok\"`\n\tGeneratedAt string           `json:\"generatedAt,omitempty\"`\n\tTotal       int              `json:\"total\"`\n\tFresh       int              `json:\"fresh\"`\n\tChanged     int              `json:\"changed\"`\n\tMoved       int              `json:\"moved\"`\n\tMissing     int              `json:\"missing\"`\n\tUnreadable  int              `json:\"unreadable\"`\n\tChecks      []snippets.Check `json:\"checks,omitempty\"`\n\tError       string           `json:\"error,omitempty\"`\n}\n\ntype updateInput struct {\n\tID        string `json:\"id\"`\n\tTitle     string `json:\"title\"`\n\tStatement string `json:\"statement\"`\n}\n\ntype reviewAddResult struct {\n\tOK     bool            `json:\"ok\"`\n\tReview *reviews.Review `json:\"review,omitempty\"`\n\tPath   string          `json:\"path,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype reviewListResult struct {\n\tOK      bool            `json:\"ok\"`\n\tTotal   int             `json:\"total\"`\n\tValid   int             `json:\"valid\"`\n\tStale   int             `json:\"stale\"`\n\tReviews []reviews.State `json:\"reviews\"`\n\tError   string          `json:\"error,omitempty\"`\n}\n\ntype reviewPromptResult struct {\n\tOK     bool            `json:\"ok\"`\n\tPrompt *reviews.Prompt `json:\"prompt,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype verifyErrorResult struct {\n\tOK    bool   `json:\"ok\"`\n\tError string `json:\"error\"`\n}"
+            }
+          ]
+        },
+        {
+          "text": "writeJSON 使用 json.Encoder，调用 SetEscapeHTML(false) 关闭 HTML 转义，以 SetIndent(\"\", \"  \") 输出两空格缩进，并忽略 Encode 返回的错误。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-899eee8f8b24",
+              "startLine": 923,
+              "endLine": 928,
+              "quote": "func writeJSON(w io.Writer, value any) {\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\tencoder.SetIndent(\"\", \"  \")\n\t_ = encoder.Encode(value)\n}"
+            }
+          ]
+        },
+        {
+          "text": "main 将 os.Args[1:] 以及 os.Stdin、os.Stdout、os.Stderr 传给 cli.Run，并用 os.Exit 返回 cli.Run 的退出码。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-49ae2801890e",
+              "startLine": 9,
+              "endLine": 10,
+              "quote": "func main() {\n\tos.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))"
+            }
+          ]
+        },
+        {
+          "text": "Run 按第一个参数 args[0] 分发 init、annotate、record、check、review、verify、ui，分别调用对应的 run* 函数并传入剩余参数与相应输入输出流。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 171,
+              "endLine": 191,
+              "quote": "\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0\n\tcase \"init\":\n\t\treturn runInit(args[1:], stdout, stderr)\n\tcase \"annotate\":\n\t\treturn runAnnotate(args[1:], stdin, stdout, stderr)\n\tcase \"record\":\n\t\treturn runRecord(args[1:], stdout, stderr)\n\tcase \"check\":\n\t\treturn runCheck(args[1:], stdout, stderr)\n\tcase \"review\":\n\t\treturn runReview(args[1:], stdin, stdout, stderr)\n\tcase \"verify\":\n\t\treturn runVerify(args[1:], stdout, stderr)\n\tcase \"ui\":\n\t\treturn runUI(args[1:], stdout, stderr)"
+            }
+          ]
+        },
+        {
+          "text": "Run 在无参数时向 stdout 写出 rootUsage 并返回 0；help/-h/--help 时输出 rootUsage 并返回 0；version/--version/-v 时输出 \"dieci \u003c版本\u003e\" 并返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 167,
+              "endLine": 177,
+              "quote": "\tif len(args) == 0 {\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\t}\n\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "未知命令时向 stderr 输出包含未知命令名称与 rootUsage 的文本，并返回退出码 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 192,
+              "endLine": 194,
+              "quote": "\tdefault:\n\t\tfmt.Fprintf(stderr, \"未知命令：%s\\n\\n%s\", args[0], rootUsage)\n\t\treturn 2"
+            }
+          ]
+        },
+        {
+          "text": "init、annotate、record、check、review、verify、ui 等子命令的返回值通过 return runXxx(...) 直接作为 Run 的返回值，没有额外转换或包装。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c97bafd5241d",
+              "startLine": 178,
+              "endLine": 191,
+              "quote": "\tcase \"init\":\n\t\treturn runInit(args[1:], stdout, stderr)\n\tcase \"annotate\":\n\t\treturn runAnnotate(args[1:], stdin, stdout, stderr)\n\tcase \"record\":\n\t\treturn runRecord(args[1:], stdout, stderr)\n\tcase \"check\":\n\t\treturn runCheck(args[1:], stdout, stderr)\n\tcase \"review\":\n\t\treturn runReview(args[1:], stdin, stdout, stderr)\n\tcase \"verify\":\n\t\treturn runVerify(args[1:], stdout, stderr)\n\tcase \"ui\":\n\t\treturn runUI(args[1:], stdout, stderr)"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [],
+      "verdict": "consistent",
+      "summary": "更新后的描述与代码一致：版本号与用法文本、JSON 结果结构、writeJSON 关闭 HTML 转义并两空格缩进、main 委托 cli.Run、Run 的命令分发、help/version/未知命令行为以及子命令返回值直接透传均有直接证据；此前关于退出码 1 的证据缺口已消除。",
+      "createdAt": "2026-12-30T07:15:07.4421685Z"
+    },
+    {
+      "id": "rev-0a812f750bab",
+      "direction": "down",
+      "logicId": "ann-e05fa053caf4",
+      "logicHash": "d3f06f5872444fe5578866c1959f92bb046c112f30309d7b2dcbb753553fc442",
+      "targets": [
+        {
+          "snippetId": "snip-41ebd5788ae6",
+          "codeHash": "17f6b07763a50dbeb5e7426ee945b3ff2708fd45faa8579afe3d23d6c9261229"
+        },
+        {
+          "snippetId": "snip-9d7d6a00f601",
+          "codeHash": "8e3fe2c8cceb7494154ef0c2ca54ea2ca289cd9ec3b569379c39c78b09a0ce65"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "init 不接受参数：len(args) 不为 0 时向 stderr 输出“init 不接受参数”并返回退出码 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 238,
+              "endLine": 241,
+              "quote": "\tif len(args) != 0 {\n\t\tfmt.Fprintln(stderr, \"init 不接受参数\")\n\t\treturn 2\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "runInit 通过 os.Getwd 获取当前工作目录，再以该目录调用 annotations.Init(cwd)；获取目录失败或 Init 返回错误时向 stderr 输出错误并返回退出码 1。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 242,
+              "endLine": 251,
+              "quote": "\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tpath, created, err := annotations.Init(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 初始化失败：%v\\n\", err)\n\t\treturn 1\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "annotations.Init 先将 root 转为绝对路径并计算库文件路径，然后在 withLock 获取的锁内执行初始化流程。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9d7d6a00f601",
+              "startLine": 121,
+              "endLine": 127,
+              "quote": "func Init(root string) (path string, created bool, err error) {\n\tabs, err := filepathAbs(root)\n\tif err != nil {\n\t\treturn \"\", false, err\n\t}\n\tpath = StorePath(abs)\n\terr = withLock(abs, func() error {"
+            }
+          ]
+        },
+        {
+          "text": "库文件已存在时，Init 调用 readDocument 读取现有内容；读取失败时返回包含“已有代码逻辑库无法读取，未覆盖”的错误并中止，不执行任何写入。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9d7d6a00f601",
+              "startLine": 128,
+              "endLine": 133,
+              "quote": "\t\tif _, statErr := os.Stat(path); statErr == nil {\n\t\t\tif _, loadErr := readDocument(path); loadErr != nil {\n\t\t\t\treturn fmt.Errorf(\"已有代码逻辑库无法读取，未覆盖：%w\", loadErr)\n\t\t\t}\n\t\t\tcreated = false\n\t\t\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "库文件已存在且可正常读取时，Init 将 created 置为 false 并直接返回成功，不调用 writeAtomic 或修改文件，因此保持原样。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9d7d6a00f601",
+              "startLine": 128,
+              "endLine": 133,
+              "quote": "\t\tif _, statErr := os.Stat(path); statErr == nil {\n\t\t\tif _, loadErr := readDocument(path); loadErr != nil {\n\t\t\t\treturn fmt.Errorf(\"已有代码逻辑库无法读取，未覆盖：%w\", loadErr)\n\t\t\t}\n\t\t\tcreated = false\n\t\t\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "库文件不存在（首次运行）时，Init 构造 SchemaVersion 为当前版本、Annotations 为空切片的 Document，经 marshalDocument 序列化后用 writeAtomic 原子写入，并将 created 置为 true。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9d7d6a00f601",
+              "startLine": 135,
+              "endLine": 144,
+              "quote": "\t\tdoc := \u0026Document{SchemaVersion: SchemaVersion, Annotations: []Annotation{}}\n\t\tdata, marshalErr := marshalDocument(doc)\n\t\tif marshalErr != nil {\n\t\t\treturn marshalErr\n\t\t}\n\t\tif writeErr := writeAtomic(path, data); writeErr != nil {\n\t\t\treturn writeErr\n\t\t}\n\t\tcreated = true\n\t\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "Init 返回库路径、created 标志与错误；runInit 在成功时依据 created 区分“已创建”与“已存在，保持不变”，向 stdout 输出状态与路径并返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9d7d6a00f601",
+              "startLine": 145,
+              "endLine": 147,
+              "quote": "\t})\n\treturn path, created, err\n}"
+            },
+            {
+              "snippetId": "snip-41ebd5788ae6",
+              "startLine": 252,
+              "endLine": 257,
+              "quote": "\tstate := \"已存在，保持不变\"\n\tif created {\n\t\tstate = \"已创建\"\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑库%s：%s\\n\", state, path)\n\treturn 0"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [],
+      "verdict": "consistent",
+      "summary": "更新后的片段补齐了 annotations.Init 的内部实现：加锁后检查库文件是否存在；已存在则 readDocument 校验，失败时报错且不覆盖，成功时 created=false 保持原样；不存在则写入含当前 SchemaVersion 与空 Annotations 的文档并置 created=true。init 拒绝参数、调用 Init 以及成功/失败输出也都与描述一致，原证据不足已消除。",
+      "createdAt": "2026-12-30T07:15:30.3017959Z"
+    },
+    {
+      "id": "rev-395a7c092e52",
+      "direction": "down",
+      "logicId": "ann-a3b4615d3b32",
+      "logicHash": "746404bc3672eae57773ca0755fa37d1c4e72d2e497ff9f676dcaa4b267df972",
+      "targets": [
+        {
+          "snippetId": "snip-2e192a82e87a",
+          "codeHash": "c578bcd411bc9b24f76a122ae99d3776508599701c0e8b885eb0ccf62815c28f"
+        },
+        {
+          "snippetId": "snip-5635aca12ce8",
+          "codeHash": "398fd6dce635931bbd5426cc70133d1052474d837a49f03852abd04b036cb867"
+        },
+        {
+          "snippetId": "snip-9cd4a6ece7a8",
+          "codeHash": "d5e2753cef7b4e5eb45ee0d81774fed8172f08ad4bd68a43155c4ded3ef4b862"
+        },
+        {
+          "snippetId": "snip-b18169b780f5",
+          "codeHash": "f0dd759528361516919495ad5b41e3f261670f5e329459340f81048d0273eaa5"
+        },
+        {
+          "snippetId": "snip-f7420d4f8641",
+          "codeHash": "e05ca60c83b984436695c94fa6a350db8f1c755a2c4e354a378867b1bad5f057"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "annotate 命令按子命令分别调用 runAdd、runUpdate、runList。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-b18169b780f5",
+              "startLine": 265,
+              "endLine": 271,
+              "quote": "\tswitch args[0] {\n\tcase \"add\":\n\t\treturn runAdd(args[1:], stdin, stdout, stderr)\n\tcase \"update\":\n\t\treturn runUpdate(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runList(args[1:], stdout, stderr)"
+            }
+          ]
+        },
+        {
+          "text": "annotate add 支持 --kind/--title/--body/--from-json/--json；--from-json 与显式字段互斥，使用 DisallowUnknownFields 解码 stdin 并拒绝尾随内容，然后调用 annotations.Add(cwd, input) 写入新代码逻辑。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 284,
+              "endLine": 288,
+              "quote": "\tkind := fs.String(\"kind\", \"\", \"代码逻辑类型（可省略，默认 logic）：\"+strings.Join(annotations.KindNames(), \" / \"))\n\ttitle := fs.String(\"title\", \"\", \"标题\")\n\tbody := fs.String(\"body\", \"\", \"代码逻辑描述：说清条件、输入输出、状态变化、副作用和边界\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"kind\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            },
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 307,
+              "endLine": 334,
+              "quote": "\tif *fromJSON {\n\t\tif *kind != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --kind/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = annotations.AddInput{\n\t\t\tKind:      *kind,\n\t\t\tTitle:     *title,\n\t\t\tStatement: *body,\n\t\t}\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tadded, err := annotations.Add(cwd, input)\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "annotate add 成功后，JSON 模式输出 addResult{OK:true, Logic:\u0026added, Path:...}，文本模式输出 ID、类型、标题、内容、状态和文件，并返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f7420d4f8641",
+              "startLine": 335,
+              "endLine": 351,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026added,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑已写入：%s\\n类型：%s（%s）\\n标题：%s\\n内容：%s\\n状态：%s\\n文件：%s\\n\",\n\t\tadded.ID,\n\t\tadded.Kind, annotations.KindLabel(added.Kind),\n\t\tadded.Title,\n\t\tadded.Statement,\n\t\tadded.Status,\n\t\tannotations.StoreDir+\"/\"+annotations.StoreFileName,\n\t)\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "annotate update 支持 --id/--title/--body/--from-json/--json，按 --from-json 规则读取或构造 updateInput，然后调用 annotations.Update 更新指定的标题与正文（Kind 固定传 logic），成功返回 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 354,
+              "endLine": 361,
+              "quote": "func runUpdate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate update\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tid := fs.String(\"id\", \"\", \"要更新的代码逻辑 ID\")\n\ttitle := fs.String(\"title\", \"\", \"新标题\")\n\tbody := fs.String(\"body\", \"\", \"新代码逻辑描述\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"id\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")"
+            },
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 379,
+              "endLine": 405,
+              "quote": "\tvar input updateInput\n\tif *fromJSON {\n\t\tif *id != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --id/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = updateInput{ID: *id, Title: *title, Statement: *body}\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tupdated, err := annotations.Update(cwd, input.ID, annotations.AddInput{\n\t\tKind: \"logic\", Title: input.Title, Statement: input.Statement,\n\t})\n\tif err != nil {\n\t\treturn fail(err)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "annotate update 成功后，JSON 模式输出 addResult{OK:true, Logic:\u0026updated, Path:...}，文本模式输出 ID、标题、内容、更新时间与文件。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-9cd4a6ece7a8",
+              "startLine": 406,
+              "endLine": 417,
+              "quote": "\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026updated,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑已更新：%s\\n标题：%s\\n内容：%s\\n更新时间：%s\\n文件：%s\\n\",\n\t\tupdated.ID, updated.Title, updated.Statement, updated.UpdatedAt,\n\t\tannotations.StoreDir+\"/\"+annotations.StoreFileName)\n\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "annotate list 同时加载 annotations 与 snippets 文档；JSON 模式写出 listResult，包含 schemaVersion 与全部 annotations、snippets，返回完整代码逻辑和片段数据。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 439,
+              "endLine": 459,
+              "quote": "\tdoc, err := annotations.Load(cwd)\n\tif err != nil {\n\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tsnippetDoc, err := snippets.Load(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, listResult{\n\t\t\tSchemaVersion: doc.SchemaVersion,\n\t\t\tAnnotations:   doc.Annotations,\n\t\t\tSnippets:      snippetDoc.Snippets,\n\t\t})\n\t\treturn 0"
+            }
+          ]
+        },
+        {
+          "text": "annotate list 的非 JSON 模式为每个片段的每条逻辑关联构建 CodeLink（LogicID、Path、Language、StartLine、EndLine、Relation、SnippetID、CapturedAt），并交给 annotations.RenderListWithLinks 渲染。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2e192a82e87a",
+              "startLine": 461,
+              "endLine": 478,
+              "quote": "\tlinks := make([]annotations.CodeLink, 0, len(snippetDoc.Snippets))\n\tfor _, snippet := range snippetDoc.Snippets {\n\t\tfor _, logic := range snippet.Logics {\n\t\t\tlinks = append(links, annotations.CodeLink{\n\t\t\t\tLogicID:    logic.LogicID,\n\t\t\t\tPath:       snippet.FilePath,\n\t\t\t\tLanguage:   snippet.Language,\n\t\t\t\tStartLine:  snippet.StartLine,\n\t\t\t\tEndLine:    snippet.EndLine,\n\t\t\t\tRelation:   logic.Relation,\n\t\t\t\tSnippetID:  snippet.ID,\n\t\t\t\tCapturedAt: snippet.CapturedAt,\n\t\t\t})\n\t\t}\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑（%d 条，代码片段 %d 个）\\n\\n%s\\n\",\n\t\tlen(doc.Annotations), len(snippetDoc.Snippets),\n\t\tannotations.RenderListWithLinks(doc.Annotations, links))"
+            }
+          ]
+        },
+        {
+          "text": "RenderListWithLinks 为每个代码逻辑输出 `[类型] ID 标题（创建 \u003cshortTime(CreatedAt)\u003e）` 与正文各行，并为每个关联片段输出 `↳ 文件:起-止（语言，关系，采集 \u003cshortTime(CapturedAt)\u003e）`，因此文本列表同时包含创建时间和关联代码片段信息。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-5635aca12ce8",
+              "startLine": 34,
+              "endLine": 74,
+              "quote": "// RenderListWithLinks 在代码逻辑描述下显示关联的代码片段位置与采集时间。\nfunc RenderListWithLinks(list []Annotation, links []CodeLink) string {\n\tif len(list) == 0 {\n\t\treturn \"还没有代码逻辑描述。\"\n\t}\n\tlinksByLogic := make(map[string][]CodeLink)\n\tfor _, link := range links {\n\t\tlinksByLogic[link.LogicID] = append(linksByLogic[link.LogicID], link)\n\t}\n\tfor id := range linksByLogic {\n\t\tsort.Slice(linksByLogic[id], func(i, j int) bool {\n\t\t\ta, b := linksByLogic[id][i], linksByLogic[id][j]\n\t\t\tif a.Path != b.Path {\n\t\t\t\treturn a.Path \u003c b.Path\n\t\t\t}\n\t\t\tif a.StartLine != b.StartLine {\n\t\t\t\treturn a.StartLine \u003c b.StartLine\n\t\t\t}\n\t\t\tif a.EndLine != b.EndLine {\n\t\t\t\treturn a.EndLine \u003c b.EndLine\n\t\t\t}\n\t\t\treturn a.Relation \u003c b.Relation\n\t\t})\n\t}\n\tsorted := append([]Annotation(nil), list...)\n\tsortForOutput(sorted)\n\tlines := make([]string, 0, len(sorted)*3)\n\tfor _, annotation := range sorted {\n\t\tlines = append(lines, \"[\"+KindLabel(annotation.Kind)+\"] \"+annotation.ID+\" \"+annotation.Title+\n\t\t\t\"（创建 \"+shortTime(annotation.CreatedAt)+\"）\")\n\t\tfor _, line := range strings.Split(annotation.Statement, \"\\n\") {\n\t\t\tlines = append(lines, \"  \"+strings.TrimRight(line, \"\\r\"))\n\t\t}\n\t\tfor _, link := range linksByLogic[annotation.ID] {\n\t\t\tlines = append(lines, fmt.Sprintf(\"  ↳ %s:%d-%d（%s，%s，采集 %s）\",\n\t\t\t\tlink.Path, link.StartLine, link.EndLine,\n\t\t\t\tlink.Language, link.Relation, shortTime(link.CapturedAt)))\n\t\t}\n\t}\n\treturn strings.Join(lines, \"\\n\")\n}"
+            }
+          ]
+        },
+        {
+          "text": "shortTime 按 RFC3339Nano 解析时间，转换为本地时区并格式化为 \"2006-01-02 15:04\"；解析失败时原样返回输入字符串。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-5635aca12ce8",
+              "startLine": 21,
+              "endLine": 27,
+              "quote": "func shortTime(value string) string {\n\tparsed, err := time.Parse(time.RFC3339Nano, value)\n\tif err != nil {\n\t\treturn value\n\t}\n\treturn parsed.Local().Format(\"2006-01-02 15:04\")\n}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [],
+      "verdict": "consistent",
+      "summary": "更新后的片段完整支持描述：add 写入新逻辑、update 更新标题与正文、list 在 JSON 模式返回完整 annotations/snippets。新增的 render.go 片段直接展示 RenderListWithLinks 输出创建时间（shortTime(CreatedAt)）以及关联片段的路径、起止行、语言、关系和采集时间，原文中“创建时间/关联片段”的证据缺口已消除。",
+      "createdAt": "2026-12-30T07:15:51.1725042Z"
+    },
+    {
+      "id": "rev-e5179cda439f",
+      "direction": "down",
+      "logicId": "ann-52a32532530f",
+      "logicHash": "5b608f54302bdc6c92899774461eff832397e180cc468dd3663a1f1a600f627e",
+      "targets": [
+        {
+          "snippetId": "snip-006701bba06e",
+          "codeHash": "d77902e0cf101222f0393d208670e67250f4ef76a62fe1aa1503b5c3bfbbc8b0"
+        },
+        {
+          "snippetId": "snip-2b8552c141f6",
+          "codeHash": "d7a8d9e4100c7d2743f6518905faa19eb13eff72ba782c8c4625147dd9ddad0d"
+        },
+        {
+          "snippetId": "snip-aba087f2140c",
+          "codeHash": "db4f107f867d43250b66feede4844f208325ba1c844516e15b287ab0f7dc3e5f"
+        },
+        {
+          "snippetId": "snip-c7639144b44a",
+          "codeHash": "7aa3600f4accd2c1f4ab51d09cb37e9ea67b874a74125feda041024f6e334471"
+        },
+        {
+          "snippetId": "snip-f5aad00ba670",
+          "codeHash": "ea7ad951ed87f3effd4e50d04b1e698beba8ab35263887b6e441d30685cf5d74"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "review-api-ai"
+      },
+      "claims": [
+        {
+          "text": "NewHandler 只注册 /api/review/prompt 与 /api/review 两个接口，并设置兜底 \"/\" 返回 404；没有评审历史、整文件源码、代码逻辑/片段写入或 Git 操作相关路由。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 56,
+              "endLine": 113,
+              "quote": "\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tlogicID := strings.TrimSpace(r.URL.Query().Get(\"logic\"))\n\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn\n\t\t}\n\t\tprompt, err := reviews.BuildPrompt(root, logicID)\n\t\tif err != nil {\n\t\t\twriteError(w, promptErrorStatus(err), err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, promptResponse{OK: true, Prompt: \u0026prompt})\n\t})\n\n\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)\n\t\tvar input reviews.Input\n\t\tdecoder := json.NewDecoder(r.Body)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 无效：\"+err.Error())\n\t\t\treturn\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 后有多余内容\")\n\t\t\treturn\n\t\t}\n\t\tinput.Reviewer = reviews.Reviewer{Type: reviews.ReviewerAI, Name: reviewerName}\n\t\treview, err := reviews.Add(root, input)\n\t\tif err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})\n\t})\n\n\tmux.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteError(w, http.StatusNotFound, \"未知接口\")\n\t})\n\treturn mux, nil"
+            }
+          ]
+        },
+        {
+          "text": "prompt 端点只接受 GET，先校验 Bearer 授权，再读取并去除空白 logic 参数；空参数返回 400；调用 reviews.BuildPrompt，成功返回 200 和 promptResponse{ok:true,prompt}，失败按 promptErrorStatus 返回 404 或 400 及 errorResponse。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 57,
+              "endLine": 76,
+              "quote": "\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tlogicID := strings.TrimSpace(r.URL.Query().Get(\"logic\"))\n\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn\n\t\t}\n\t\tprompt, err := reviews.BuildPrompt(root, logicID)\n\t\tif err != nil {\n\t\t\twriteError(w, promptErrorStatus(err), err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, promptResponse{OK: true, Prompt: \u0026prompt})"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 116,
+              "endLine": 121,
+              "quote": "func promptErrorStatus(err error) int {\n\tif strings.Contains(err.Error(), \"代码逻辑不存在\") {\n\t\treturn http.StatusNotFound\n\t}\n\treturn http.StatusBadRequest\n}"
+            }
+          ]
+        },
+        {
+          "text": "BuildPrompt 加载代码逻辑库并查找 logicID，要求逻辑存在、kind=logic 且状态为 active，否则返回错误；随后加载代码片段库并建立按 ID 的索引。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c7639144b44a",
+              "startLine": 40,
+              "endLine": 69,
+              "quote": "func BuildPrompt(root, logicID string) (Prompt, error) {\n\tlogicID = strings.TrimSpace(logicID)\n\tif logicID == \"\" {\n\t\treturn Prompt{}, errors.New(\"--logic 不能为空\")\n\t}\n\tannotationDoc, err := annotations.Load(root)\n\tif err != nil {\n\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\treturn Prompt{}, errors.New(\"代码逻辑库尚未初始化，请先 dieci init\")\n\t\t}\n\t\treturn Prompt{}, err\n\t}\n\tlogic, ok := annotations.Find(annotationDoc.Annotations, logicID)\n\tif !ok {\n\t\treturn Prompt{}, fmt.Errorf(\"代码逻辑不存在：%s\", logicID)\n\t}\n\tif !annotations.IsLogic(logic.Kind) {\n\t\treturn Prompt{}, fmt.Errorf(\"只能评审 kind=logic 的代码逻辑：%s 是 %s\", logic.ID, logic.Kind)\n\t}\n\tif logic.Status != \"active\" {\n\t\treturn Prompt{}, fmt.Errorf(\"代码逻辑不是 active 状态：%s（%s）\", logic.ID, logic.Status)\n\t}\n\tsnippetDoc, err := snippets.Load(root)\n\tif err != nil {\n\t\treturn Prompt{}, err\n\t}\n\tsnippetByID := make(map[string]snippets.Snippet, len(snippetDoc.Snippets))\n\tfor _, snippet := range snippetDoc.Snippets {\n\t\tsnippetByID[snippet.ID] = snippet\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "BuildPrompt 只收集与目标 logicID 关联的片段，经 snippets.CheckSnippets 检查后仅保留 CheckFresh 的片段，为其填入 SnippetID、FilePath、Language、StartLine、EndLine、CodeText、CodeHash 和 relation；若没有任何可用新鲜片段则返回错误。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c7639144b44a",
+              "startLine": 70,
+              "endLine": 109,
+              "quote": "\tlinked := make(map[string]PromptSnippet)\n\tlinkedSnippets := make([]snippets.Snippet, 0)\n\tfor _, snippet := range snippetDoc.Snippets {\n\t\tfor _, link := range snippet.Logics {\n\t\t\tif link.LogicID != logicID {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tlinkedSnippets = append(linkedSnippets, snippet)\n\t\t\tbreak\n\t\t}\n\t}\n\tfor _, check := range snippets.CheckSnippets(root, linkedSnippets) {\n\t\tif check.Status != snippets.CheckFresh {\n\t\t\tcontinue\n\t\t}\n\t\tsnippet, ok := snippetByID[check.SnippetID]\n\t\tif !ok {\n\t\t\tcontinue\n\t\t}\n\t\trelation := \"\"\n\t\tfor _, link := range snippet.Logics {\n\t\t\tif link.LogicID == logicID {\n\t\t\t\trelation = link.Relation\n\t\t\t\tbreak\n\t\t\t}\n\t\t}\n\t\tlinked[snippet.ID] = PromptSnippet{\n\t\t\tSnippetID: snippet.ID,\n\t\t\tFilePath:  snippet.FilePath,\n\t\t\tLanguage:  snippet.Language,\n\t\t\tStartLine: snippet.StartLine,\n\t\t\tEndLine:   snippet.EndLine,\n\t\t\tCodeText:  snippet.CodeText,\n\t\t\tCodeHash:  snippet.CodeHash,\n\t\t\tRelation:  relation,\n\t\t}\n\t}\n\tif len(linked) == 0 {\n\t\treturn Prompt{}, errors.New(\"该代码逻辑没有当前可用的代码片段（未关联或全部已过期），请先重新采集\")\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "BuildPrompt 将新鲜片段按 FilePath、StartLine、SnippetID 排序，并返回 Direction=down、含 LogicHash 的 logic 字段、Snippets 列表与 instructions 的 Prompt。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c7639144b44a",
+              "startLine": 110,
+              "endLine": 139,
+              "quote": "\tlist := make([]PromptSnippet, 0, len(linked))\n\tfor _, snippet := range linked {\n\t\tlist = append(list, snippet)\n\t}\n\tsort.Slice(list, func(i, j int) bool {\n\t\tif list[i].FilePath != list[j].FilePath {\n\t\t\treturn list[i].FilePath \u003c list[j].FilePath\n\t\t}\n\t\tif list[i].StartLine != list[j].StartLine {\n\t\t\treturn list[i].StartLine \u003c list[j].StartLine\n\t\t}\n\t\treturn list[i].SnippetID \u003c list[j].SnippetID\n\t})\n\treturn Prompt{\n\t\tDirection: DirectionDown,\n\t\tLogic: PromptLogic{\n\t\t\tID: logic.ID, Title: logic.Title, Statement: logic.Statement, LogicHash: LogicHash(logic),\n\t\t},\n\t\tSnippets: list,\n\t\tInstructions: []string{\n\t\t\t\"逐条提取代码逻辑描述中的行为断言，不要只给总体结论。\",\n\t\t\t\"每条断言 status 只能是 supported、contradicted 或 insufficient；supported/contradicted 至少要有一条证据。\",\n\t\t\t\"证据 snippetId 必须来自 snippets；startLine/endLine 使用源文件的绝对行号，且落在该片段范围内；quote 由 dieci 截取，不要提交。\",\n\t\t\t\"代码中做了但描述没写的重要行为写入 missingBehaviors，并给出证据。\",\n\t\t\t\"reviewer.type 只能是 ai 或 human，reviewer.name 不能为空。\",\n\t\t\t\"targets 必须包含 snippets 中的全部片段，logicHash 使用 logic.logicHash。\",\n\t\t\t\"verdict 可以省略；如果填写，必须与工具按 claims 和 missingBehaviors 计算的结果一致。\",\n\t\t},\n\t}, nil\n}"
+            }
+          ]
+        },
+        {
+          "text": "POST /api/review 只接受 POST，先校验 Bearer 授权，再用 http.MaxBytesReader 将请求体限制为 MaxBodyBytes（8\u003c\u003c20 字节）；以 DisallowUnknownFields 解码 reviews.Input，非法 JSON 或尾随内容返回 400。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 20,
+              "endLine": 20,
+              "quote": "\tMaxBodyBytes = 8 \u003c\u003c 20"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 79,
+              "endLine": 100,
+              "quote": "\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)\n\t\tvar input reviews.Input\n\t\tdecoder := json.NewDecoder(r.Body)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 无效：\"+err.Error())\n\t\t\treturn\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 后有多余内容\")\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "POST 解码完成后，handler 将 input.Reviewer 覆盖为 {Type: ReviewerAI, Name: reviewerName}，调用 reviews.Add(root, input) 追加评审；成功返回 200 和 reviewResponse{ok:true,review,path}，失败返回 400 errorResponse，成功时 path 为 .dieci/reviews.json。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 21,
+              "endLine": 21,
+              "quote": "\tReviewPath   = \".dieci/reviews.json\""
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 101,
+              "endLine": 107,
+              "quote": "\t\tinput.Reviewer = reviews.Reviewer{Type: reviews.ReviewerAI, Name: reviewerName}\n\t\treview, err := reviews.Add(root, input)\n\t\tif err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})"
+            }
+          ]
+        },
+        {
+          "text": "两个接口在处理前都调用 authorized：Authorization 必须以大小写不敏感的 \"Bearer \" 开头且长度大于前缀，令牌去除空白后与配置令牌做常量时间比较；校验失败返回 401 并设置 WWW-Authenticate。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 62,
+              "endLine": 65,
+              "quote": "\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 84,
+              "endLine": 87,
+              "quote": "\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 123,
+              "endLine": 135,
+              "quote": "func authorized(r *http.Request, token string) bool {\n\theader := r.Header.Get(\"Authorization\")\n\tconst prefix = \"Bearer \"\n\tif len(header) \u003c= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {\n\t\treturn false\n\t}\n\tprovided := strings.TrimSpace(header[len(prefix):])\n\treturn subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1\n}\n\nfunc unauthorized(w http.ResponseWriter) {\n\tw.Header().Set(\"WWW-Authenticate\", `Bearer realm=\"dieci review api\"`)\n\twriteError(w, http.StatusUnauthorized, \"未授权\")"
+            }
+          ]
+        },
+        {
+          "text": "NewHandler 去除空白后校验令牌非空、评审人名称非空且不超过 200 个 Unicode 字符；review api 的参数 --reviewer-name 默认 review-api、为空时报错，--token 为空时调用 GenerateToken 生成令牌（crypto/rand 32 字节并十六进制编码），否则使用给定令牌。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 44,
+              "endLine": 54,
+              "quote": "\ttoken = strings.TrimSpace(token)\n\treviewerName = strings.TrimSpace(reviewerName)\n\tif token == \"\" {\n\t\treturn nil, errors.New(\"评审 API 必须设置访问令牌\")\n\t}\n\tif reviewerName == \"\" {\n\t\treturn nil, errors.New(\"评审人名称不能为空\")\n\t}\n\tif utf8.RuneCountInString(reviewerName) \u003e 200 {\n\t\treturn nil, errors.New(\"评审人名称太长（最多 200 字符）\")\n\t}"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 156,
+              "endLine": 162,
+              "quote": "func GenerateToken() (string, error) {\n\tbuffer := make([]byte, 32)\n\tif _, err := rand.Read(buffer); err != nil {\n\t\treturn \"\", fmt.Errorf(\"生成评审 API 访问令牌失败：%w\", err)\n\t}\n\treturn hex.EncodeToString(buffer), nil\n}"
+            },
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 720,
+              "endLine": 722,
+              "quote": "\taddr := fs.String(\"addr\", \"127.0.0.1:4175\", \"评审 API 监听地址，仅允许本机回环地址\")\n\ttokenFlag := fs.String(\"token\", \"\", \"访问令牌；省略时生成本次运行的一次性令牌\")\n\treviewerName := fs.String(\"reviewer-name\", \"review-api\", \"写入评审记录的评审人名称\")"
+            },
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 737,
+              "endLine": 750,
+              "quote": "\treviewer := strings.TrimSpace(*reviewerName)\n\tif reviewer == \"\" {\n\t\tfmt.Fprintln(stderr, \"dieci: --reviewer-name 不能为空\")\n\t\treturn 1\n\t}\n\ttoken := strings.TrimSpace(*tokenFlag)\n\tif token == \"\" {\n\t\tgenerated, err := reviewapi.GenerateToken()\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\ttoken = generated\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "writeJSON 为所有成功与错误响应设置 Content-Type: application/json; charset=utf-8 和 Cache-Control: no-store，写入状态码并编码 JSON。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 143,
+              "endLine": 154,
+              "quote": "func writeError(w http.ResponseWriter, status int, message string) {\n\twriteJSON(w, status, errorResponse{OK: false, Error: message})\n}\n\nfunc writeJSON(w http.ResponseWriter, status int, value any) {\n\tw.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n\tw.Header().Set(\"Cache-Control\", \"no-store\")\n\tw.WriteHeader(status)\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\t_ = encoder.Encode(value)\n}"
+            }
+          ]
+        },
+        {
+          "text": "prompt 端点仅接受 GET、review 端点仅接受 POST；方法不符时返回 405 并设置 Allow 响应头；其它未知路径返回 404。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 57,
+              "endLine": 61,
+              "quote": "\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 79,
+              "endLine": 83,
+              "quote": "\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-aba087f2140c",
+              "startLine": 110,
+              "endLine": 112,
+              "quote": "\tmux.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteError(w, http.StatusNotFound, \"未知接口\")\n\t})"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 138,
+              "endLine": 141,
+              "quote": "func methodNotAllowed(w http.ResponseWriter, allowed string) {\n\tw.Header().Set(\"Allow\", allowed)\n\twriteError(w, http.StatusMethodNotAllowed, \"只支持 \"+allowed)\n}"
+            }
+          ]
+        },
+        {
+          "text": "review api 启动时 --addr 默认 127.0.0.1:4175，先调用 ValidateLoopbackAddr 校验地址：要求 host:port 格式、端口非空，且主机为 localhost 或解析后满足 IsLoopback() 的 IP；只有校验通过后才 net.Listen。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 720,
+              "endLine": 720,
+              "quote": "\taddr := fs.String(\"addr\", \"127.0.0.1:4175\", \"评审 API 监听地址，仅允许本机回环地址\")"
+            },
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 733,
+              "endLine": 736,
+              "quote": "\tif err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}"
+            },
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 761,
+              "endLine": 761,
+              "quote": "\tlistener, err := net.Listen(\"tcp\", *addr)"
+            },
+            {
+              "snippetId": "snip-f5aad00ba670",
+              "startLine": 164,
+              "endLine": 179,
+              "quote": "func ValidateLoopbackAddr(addr string) error {\n\thost, port, err := net.SplitHostPort(addr)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"监听地址必须为 host:port，例如 127.0.0.1:4175：%w\", err)\n\t}\n\tif strings.TrimSpace(port) == \"\" {\n\t\treturn errors.New(\"监听地址必须包含端口\")\n\t}\n\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"评审 API 只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")\n\t}\n\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "review api 使用 http.Server（Handler 为 NewHandler 返回值，ReadHeaderTimeout=5s）提供服务；监听失败、服务异常（忽略 http.ErrServerClosed）或参数校验失败返回 1，正常结束返回 0，--help 返回 0，flag/位置参数错误返回 2。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-2b8552c141f6",
+              "startLine": 723,
+              "endLine": 777,
+              "quote": "\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tif err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\treviewer := strings.TrimSpace(*reviewerName)\n\tif reviewer == \"\" {\n\t\tfmt.Fprintln(stderr, \"dieci: --reviewer-name 不能为空\")\n\t\treturn 1\n\t}\n\ttoken := strings.TrimSpace(*tokenFlag)\n\tif token == \"\" {\n\t\tgenerated, err := reviewapi.GenerateToken()\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\ttoken = generated\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\thandler, err := reviewapi.NewHandler(cwd, token, reviewer)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 无法监听 %s：%v\\n\", *addr, err)\n\t\treturn 1\n\t}\n\tdefer listener.Close()\n\tfmt.Fprintf(stdout, \"评审 API：http://%s\\n\", listener.Addr().String())\n\tfmt.Fprintln(stdout, \"获取输入：GET /api/review/prompt?logic=\u003c代码逻辑ID\u003e\")\n\tfmt.Fprintln(stdout, \"提交评审：POST /api/review\")\n\tfmt.Fprintf(stdout, \"访问令牌：Bearer %s\\n评审人：%s\\n只开放这两个接口，按 Ctrl+C 退出。\\n\", token, reviewer)\n\tserver := \u0026http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}\n\tif err := server.Serve(listener); err != nil \u0026\u0026 !errors.Is(err, http.ErrServerClosed) {\n\t\tfmt.Fprintf(stderr, \"dieci: 评审 API 服务失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\treturn 0\n}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [],
+      "verdict": "consistent",
+      "summary": "更新后的片段补齐了 reviews.BuildPrompt：它加载逻辑与片段库，校验逻辑存在、kind=logic、状态 active，只保留通过 snippets.CheckSnippets 判定为 CheckFresh 的关联片段，无可用新鲜片段时报错，并返回含逻辑信息与新鲜片段的 Prompt。结合 server.go/cli.go，其余关于双接口、Bearer 鉴权、8 MiB 请求限制、JSON/尾随校验、响应 no-store、评审人覆盖、令牌生成/复用与回环监听限制的断言均有直接证据，原证据不足已消除。",
+      "createdAt": "2026-12-30T07:16:29.7400161Z"
     }
   ]
 }

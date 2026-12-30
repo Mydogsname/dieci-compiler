@@ -54,6 +54,11 @@
           "logicId": "ann-0741c9961e23",
           "relation": "implements",
           "createdAt": "2026-12-30T02:27:10.8523302Z"
+        },
+        {
+          "logicId": "ann-a3b4615d3b32",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:14:34.5663032Z"
         }
       ]
     },
@@ -360,6 +365,11 @@
           "logicId": "ann-75db10e8400d",
           "relation": "implements",
           "createdAt": "2026-12-30T02:27:12.9114548Z"
+        },
+        {
+          "logicId": "ann-52a32532530f",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:14:34.7582278Z"
         }
       ]
     },

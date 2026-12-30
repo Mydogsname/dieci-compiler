@@ -185,10 +185,10 @@
       "id": "ann-00aec16a2ded",
       "kind": "logic",
       "title": "程序入口、命令分发与公共输出结构",
-      "statement": "CLI 包保存版本号和用法文本，定义各命令的 JSON 输出结构，并统一写出缩进 JSON。main 把命令行参数和标准输入输出交给 cli.Run；Run 按第一个参数分发 init、annotate、record、check、review、verify、ui 等命令，并返回 0、1 或 2 的退出码。",
+      "statement": "CLI 包保存版本号和用法文本，定义各命令的 JSON 输出结构，并统一写出关闭 HTML 转义、带缩进的 JSON。main 把命令行参数和标准输入输出交给 cli.Run；Run 按第一个参数分发 init、annotate、record、check、review、verify、ui 等命令，无参数或 help 显示根用法并返回 0，version 输出版本号并返回 0，未知命令返回 2；其他子命令的返回值直接作为 Run 的返回值。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:13.4947483Z",
-      "updatedAt": "2026-12-30T02:30:53.8695968Z"
+      "updatedAt": "2026-12-30T07:14:34.5026634Z"
     },
     {
       "id": "ann-e05fa053caf4",
