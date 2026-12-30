@@ -5,19 +5,19 @@
       "id": "ann-eaecf35f589e",
       "kind": "logic",
       "title": "检查代码逻辑字段和编号",
-      "statement": "读取代码逻辑库时，确认每条描述都有合法类型、标题、正文、状态和时间，ID 不能为空或重复；只接受 kind=logic 和 schemaVersion 3。",
+      "statement": "读取代码逻辑库并校验文档：只接受 schemaVersion 3，annotations 字段必须是非 null 数组，否则报错；每条描述的 ID 不能为空或重复，kind 只接受 logic，标题和正文去除首尾空白后不能为空，status 必须在允许集合内，createdAt 和 updatedAt 不能为空且必须是合法的 RFC3339 时间；任一校验失败都会返回错误。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:10.4782683Z",
-      "updatedAt": "2026-12-30T02:27:10.4782683Z"
+      "updatedAt": "2026-12-30T08:40:13.7866998Z"
     },
     {
       "id": "ann-e676044c41ff",
       "kind": "logic",
       "title": "为代码逻辑内容计算版本指纹",
-      "statement": "对代码逻辑的编号、标题和正文计算 SHA-256；只要其中任一项变化，版本指纹就变化，旧语义评审据此失效。",
+      "statement": "对代码逻辑的编号、标题和正文计算 SHA-256，作为内容版本指纹；评审比较的 LogicHash 直接复用该内容指纹（LogicHash 调用 annotations.ContentHash）。编号、标题或正文中任一项变化都会使指纹变化，评审记录的 LogicHash 与当前指纹不一致时，旧语义评审被标记为无效并给出“代码逻辑描述已变化”。此外，评审有效性检查在代码逻辑不存在、评审对象不再是 logic 或代码逻辑不是 active 状态时，同样将评审标记为无效并记录对应原因。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:10.6739883Z",
-      "updatedAt": "2026-12-30T02:27:10.6739883Z"
+      "updatedAt": "2026-12-30T08:40:14.8504369Z"
     },
     {
       "id": "ann-0741c9961e23",
@@ -32,19 +32,19 @@
       "id": "ann-975b3387820b",
       "kind": "logic",
       "title": "新增代码逻辑时加锁并写后复核",
-      "statement": "新增代码逻辑时先拿文件锁，读出现有数据，检查输入，分配唯一编号并记录创建和更新时间，再原子写回文件；写完重新读取确认新条目存在。",
+      "statement": "新增代码逻辑时先规范化并校验输入：去除 kind、title、statement 的首尾空白，kind 为空时默认为 logic，只接受 kind=logic，title 必须非空且不超过 160 字符，statement 必须非空且不超过 20000 字符；输入校验失败时直接返回错误，不会获取文件锁或写入文件。校验通过后才获取文件锁，在锁内读取现有数据（库文件不存在时按空库处理；存在但读取失败时报错且不写入），排除已有编号后生成不重复的 ann- 编号（随机 6 字节，冲突时最多尝试 32 次），创建条目并把 Status 固定为 active，CreatedAt 和 UpdatedAt 都记录为当前 UTC 时间（RFC3339Nano）。随后校验文档、原子写回文件，写后重新读取，确认新条目的编号、标题和正文已出现在文件中。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:10.9211376Z",
-      "updatedAt": "2026-12-30T02:27:10.9211376Z"
+      "updatedAt": "2026-12-30T08:38:58.1884617Z"
     },
     {
       "id": "ann-f19428c5041d",
       "kind": "logic",
       "title": "修改代码逻辑时保留身份并刷新更新时间",
-      "statement": "更新标题和正文时保留编号、类型、状态和创建时间，刷新更新时间，写后重新读取；更新后的内容指纹变化，旧语义评审失效。",
+      "statement": "更新代码逻辑时保留编号、状态和创建时间，Kind 由规范化后的输入写回，标题和正文更新为规范化后的输入，更新时间刷新为当前 UTC 时间（RFC3339Nano）；先规范化并校验输入，再在文件锁内按 ID 查找目标，目标 ID 不存在时返回“代码逻辑不存在”错误；随后校验文档、原子写回文件，写后重新读取确认更新已落盘。内容指纹由编号、标题和正文决定，标题或正文变化后内容指纹变化，旧语义评审因 LogicHash 不一致而失效。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:11.0711191Z",
-      "updatedAt": "2026-12-30T02:27:11.0711191Z"
+      "updatedAt": "2026-12-30T08:39:12.7592269Z"
     },
     {
       "id": "ann-d529ef979f71",
@@ -104,10 +104,10 @@
       "id": "ann-7fcc734aecf7",
       "kind": "logic",
       "title": "采集时读取真实文件并保存代码、语言、指纹和时间",
-      "statement": "采集时去重逻辑编号并默认 implements 关系，核对代码逻辑、路径和行范围，读取真实文件，保存代码原文、语言、内容指纹和采集时间，再调用片段库合并关系。整个过程不修改源代码。",
+      "statement": "采集代码片段时至少要有一个代码逻辑编号，每个编号去除首尾空白后不能为空，重复的编号会直接返回“重复的 --logic”错误而不是去重合并；未指定 relation 时默认为 implements，relation 必须在允许集合内，否则报错。采集前核对引用的代码逻辑是否存在且有效，并规范化校验工作区相对文件路径；源文件不存在、不是普通文件或读取失败时报错。读取真实文件并按 1 开始、含首尾的行号截取代码原文，保存相对路径、语言、起止行、代码原文、SHA-256 内容指纹、采集时间以及每个逻辑的关系，再调用片段库合并关系。整个过程只读取源代码，不修改源文件。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:12.1243914Z",
-      "updatedAt": "2026-12-30T02:30:54.4601229Z"
+      "updatedAt": "2026-12-30T08:39:13.6585564Z"
     },
     {
       "id": "ann-d1a2f931c58b",
@@ -194,10 +194,10 @@
       "id": "ann-e05fa053caf4",
       "kind": "logic",
       "title": "初始化命令只创建一次代码逻辑库",
-      "statement": "init 不接受参数，调用代码逻辑库的初始化函数；第一次运行时创建空库，已经存在时保持原样，文件损坏或格式过旧时报错，不覆盖。",
+      "statement": "init 不接受任何参数，调用代码逻辑库的初始化函数 annotations.Init；重复执行保持已有内容。Init 在文件锁内以 os.Stat 是否成功判断库文件是否存在，只要 Stat 返回错误（不只是文件不存在）就进入创建分支，创建空库并写入，返回 created=true；Stat 成功时用 readDocument 读取并校验现有文件，读取成功则保持原样并返回 created=false，文件损坏或格式过旧导致读取失败时报错“已有代码逻辑库无法读取，未覆盖”，不覆盖原文件。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:13.6842988Z",
-      "updatedAt": "2026-12-30T02:27:13.6842988Z"
+      "updatedAt": "2026-12-30T08:40:15.7632725Z"
     },
     {
       "id": "ann-a3b4615d3b32",
@@ -212,19 +212,19 @@
       "id": "ann-a80d34c5b12c",
       "kind": "logic",
       "title": "record 命令解析代码逻辑、文件、行范围和关系",
-      "statement": "record 解析可重复的 logic、文件、起止行、关系类型和 json 参数，调用片段采集，输出新增、复用、跳过的数量和建立的关系。",
+      "statement": "record 解析可重复的 --logic，以及 --file、--start、--end、--relation（默认 implements）和 --json 参数；随后以当前工作目录调用片段采集，传入逻辑编号列表、文件路径、起止行和关系类型。成功时：--json 输出包含 OK、Snippet、Created、AddedLogics、Skipped、Path（值为 .dieci/snippets.json）的 JSON 并返回 0；文本输出以“新增代码片段”或“复用已有代码片段”状态标签体现片段是否新建，并输出片段 ID、位置、语言、采集时间、新增代码逻辑关系数量、逐条新增关系及跳过已存在关系数量，不输出复用片段数量。参数解析失败或存在位置参数时返回 2，--help 返回 0；获取工作目录或采集失败时向 stderr 报错并返回 1，--json 模式下还会向 stdout 输出 ok=false 的 JSON 错误对象。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:14.07861Z",
-      "updatedAt": "2026-12-30T02:27:14.07861Z"
+      "updatedAt": "2026-12-30T08:39:14.4973085Z"
     },
     {
       "id": "ann-959f7de66bab",
       "kind": "logic",
       "title": "check 命令输出漂移报告和退出码",
-      "statement": "check 命令汇总 fresh、changed、moved、missing、unreadable 数量，输出每条非新鲜片段；存在非 fresh 时退出码为 1，检查过程不写数据。",
+      "statement": "check 命令调用 snippets.CheckAll 和 SummarizeChecks，汇总 fresh、changed、moved、missing、unreadable 数量并输出报告：--json 成功时输出包含 ok=true、GeneratedAt（当前 UTC 时间，RFC3339Nano）、Total、各状态计数和全部 checks（包括 fresh）的 JSON；文本模式输出汇总数量，并只逐条输出非 fresh 片段的状态、片段 ID、位置和消息（moved 注明当前行范围）。全部 fresh 时返回 0，存在非 fresh 时返回 1。检查过程只读：CheckAll 只加载片段库并对全部片段调用 CheckSnippets，CheckSnippets 逐个调用 checkSnippet 收集结果后返回，没有保存或写入步骤，不修改片段库或源文件。执行失败时向 stderr 报错并返回 1，--json 模式还会向 stdout 输出 ok=false 的 JSON 错误对象；参数解析失败或存在位置参数时返回 2，--help 返回 0。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:14.2029233Z",
-      "updatedAt": "2026-12-30T02:27:14.2029233Z"
+      "updatedAt": "2026-12-30T08:40:16.6333063Z"
     },
     {
       "id": "ann-7424b16baadf",
