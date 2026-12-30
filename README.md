@@ -6,7 +6,7 @@ Go 命令行工具：记录**代码逻辑描述**和**真实代码片段**，提
 
 | 用户 | 使用方式 | 能做什么 |
 |---|---|---|
-| AI 用户 | `dieci` CLI、`--json`、[AI_README.md](AI_README.md) | 写和改代码逻辑、采集代码片段、查漂移、提交语义评审、运行合并前检查 |
+| AI 用户 | `dieci` CLI、`dieci review api`、`--json`、[AI_README.md](AI_README.md) | 写和改代码逻辑、采集代码片段、查漂移、提交语义评审、运行合并前检查 |
 | 人用户 | 本地只读页面 `dieci ui`、本 README | 浏览代码逻辑、代码原文、关系、漂移、评审结论和证据 |
 
 当前**人侧页面只做展示**，不提供编辑、采集、评审提交或审批。写入操作全部通过 CLI；需要哪些检查条件、允许哪些评审结论，由项目配置决定。
@@ -231,6 +231,49 @@ dieci review list --logic ann-efcf1a9f6f8d --json
 
 旧评审不会删除。代码逻辑描述、关联片段集合或代码快照变化后，旧评审显示 `valid: false`，必须重新评审。
 
+### 评审 API
+
+给评审 AI 提供一个只包含“读取评审输入”和“提交评审”能力的本地 HTTP API。它不提供用户账号、角色登记，也不提供代码或代码片段的写入接口。
+
+```sh
+dieci review api --addr 127.0.0.1:4175 --reviewer-name external-reviewer
+```
+
+省略 `--addr` 时默认 `127.0.0.1:4175`。启动时会打印访问令牌；也可以用 `--token <令牌>` 固定本次运行的令牌。`--reviewer-name` 省略时使用 `review-api`。API 只监听本机回环地址，监听非回环地址会被拒绝。API 从当前工作区读取项目数据；评审记录仍然写入当前项目的 `.dieci/reviews.json`，不使用数据库。
+
+接口只有两个，都需要请求头：
+
+```text
+Authorization: Bearer <token>
+```
+
+1. 获取某条代码逻辑的评审输入：
+
+   ```sh
+   curl -H "Authorization: Bearer <token>" \
+     "http://127.0.0.1:4175/api/review/prompt?logic=ann-..."
+   ```
+
+   返回和 `dieci review prompt` 相同的 JSON 输入包，只包含该代码逻辑的描述和当前新鲜的关联片段。
+
+2. 提交评审：
+
+   ```sh
+   curl -X POST \
+     -H "Authorization: Bearer <token>" \
+     -H "Content-Type: application/json" \
+     --data-binary @review.json \
+     http://127.0.0.1:4175/api/review
+   ```
+
+   请求体是 `dieci review add` 使用的评审 JSON。`reviewer` 不需要填写，API 会使用启动时 `--reviewer-name` 指定的评审人和类型 `ai`；请求里提交的 `reviewer` 会被 API 覆盖。
+
+这个 API 不提供：评审历史、评审列表、源码整文件读取、代码逻辑写入、代码片段采集、Git 操作或页面接口。拿到令牌的评审 AI 只能通过这两个接口读取输入和提交评审。它只能绑定本机回环地址；评审 AI 在另一台机器上时，需要通过受控的隧道或反向代理访问，不能直接把 API 暴露到公网。
+
+访问令牌是本次服务的调用凭据，不是用户系统或持久账号；不要写入仓库或提交信息。API 能限制调用能力，但不能阻止仍然拥有项目目录访问权限的 AI 直接读文件，真正的源码隔离要靠把评审 AI 放在只能访问该 API 的环境中。
+
+这个 API 也不改变历史评审，不强制用户只通过 API 提交；命令行 `review add` 仍然存在。要把它作为真正的评审入口，需要运行环境只把 API 地址和令牌交给评审 AI，并限制开发 AI 不能代评审。
+
 ### 合并前检查
 
 ```sh
@@ -379,6 +422,7 @@ dieci ui --addr 127.0.0.1:5000
 
 - 业务注释、业务层级和向上业务语义核对；
 - 自动调用模型进行评审；
+- 用户账号、角色系统或独立身份认证；评审 API 只使用单次运行令牌；
 - 网页端写入、提交评审、审批或删除；
 - 删除代码逻辑或代码片段的命令；
 - Git hook、Windows 服务或开机自启；
@@ -394,6 +438,7 @@ cmd/dieci/main.go                    CLI 入口
 internal/annotations/                代码逻辑模型、校验、存储、更新、列表显示
 internal/snippets/                   代码片段采集、漂移检查、存储
 internal/reviews/                    语义评审模型、输入生成、存储、失效判断
+internal/reviewapi/                  评审专用 HTTP API，只开放输入和提交能力
 internal/verify/                     合并前检查、Git diff 解析、检查条件
 internal/cli/                        命令解析与 JSON/文本输出
 internal/webui/                      只读本地面板与数据 API
@@ -407,7 +452,7 @@ go test ./...
 go vet ./...
 ```
 
-覆盖代码逻辑增加/修改、并发和损坏保护；代码片段真实采集、漂移和快照保留；语义评审结论、证据、失效和并发保护；合并前检查的覆盖、评审、删除行和配置；CLI JSON；只读页面数据。
+覆盖代码逻辑增加/修改、并发和损坏保护；代码片段真实采集、漂移和快照保留；语义评审结论、证据、失效和并发保护；评审 API 的令牌、接口范围、输入输出和提交；合并前检查的覆盖、评审、删除行和配置；CLI JSON；只读页面数据。
 
 ## 许可证
 

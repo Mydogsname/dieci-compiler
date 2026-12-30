@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/reviewapi"
 	"github.com/Mydogsname/dieci-compiler/internal/reviews"
 	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 	"github.com/Mydogsname/dieci-compiler/internal/verify"
@@ -35,6 +36,7 @@ const rootUsage = `dieci 记录代码逻辑描述和真实代码片段。
   dieci review prompt --logic <代码逻辑ID>      # 输出 JSON 评审输入包
   dieci review add --from-json [--json]        # 从 stdin 读取一条评审 JSON
   dieci review list [--logic <代码逻辑ID>] [--json]
+  dieci review api [--addr 127.0.0.1:4175]     # 启动评审专用 API
   dieci verify --base <Git基线> [--config <配置路径>] [--json]   # 合并前检查
   dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面
   dieci version
@@ -71,10 +73,12 @@ const reviewUsage = `用法：
   dieci review prompt --logic <代码逻辑ID>
   dieci review add --from-json [--json]
   dieci review list [--logic <代码逻辑ID>] [--json]
+  dieci review api [--addr 127.0.0.1:4175] [--token <令牌>] [--reviewer-name <名字>]
 
 prompt 输出 JSON 评审输入包，只包含当前仍然新鲜的关联代码片段。
 add 从 stdin 读取评审 JSON，校验目标、哈希、证据行号后写入 .dieci/reviews.json。
 list 显示评审记录；内容或代码变化后的旧评审会标记为待复核。
+api 只启动评审输入和评审提交接口，供评审 AI 通过 HTTP 调用。
 `
 
 type addResult struct {
@@ -554,6 +558,8 @@ func runReview(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runReviewAdd(args[1:], stdin, stdout, stderr)
 	case "list":
 		return runReviewList(args[1:], stdout, stderr)
+	case "api":
+		return runReviewAPI(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, reviewUsage)
 		return 0
@@ -704,6 +710,68 @@ func runReviewList(args []string, stdout, stderr io.Writer) int {
 		if !state.Valid {
 			fmt.Fprintf(stdout, "  原因：%s\n", strings.Join(state.Reasons, "；"))
 		}
+	}
+	return 0
+}
+
+func runReviewAPI(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("review api", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	addr := fs.String("addr", "127.0.0.1:4175", "评审 API 监听地址，仅允许本机回环地址")
+	tokenFlag := fs.String("token", "", "访问令牌；省略时生成本次运行的一次性令牌")
+	reviewerName := fs.String("reviewer-name", "review-api", "写入评审记录的评审人名称")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "不接受位置参数：%s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	if err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {
+		fmt.Fprintf(stderr, "dieci: %v\n", err)
+		return 1
+	}
+	reviewer := strings.TrimSpace(*reviewerName)
+	if reviewer == "" {
+		fmt.Fprintln(stderr, "dieci: --reviewer-name 不能为空")
+		return 1
+	}
+	token := strings.TrimSpace(*tokenFlag)
+	if token == "" {
+		generated, err := reviewapi.GenerateToken()
+		if err != nil {
+			fmt.Fprintf(stderr, "dieci: %v\n", err)
+			return 1
+		}
+		token = generated
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(stderr, "dieci: %v\n", err)
+		return 1
+	}
+	handler, err := reviewapi.NewHandler(cwd, token, reviewer)
+	if err != nil {
+		fmt.Fprintf(stderr, "dieci: %v\n", err)
+		return 1
+	}
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		fmt.Fprintf(stderr, "dieci: 无法监听 %s：%v\n", *addr, err)
+		return 1
+	}
+	defer listener.Close()
+	fmt.Fprintf(stdout, "评审 API：http://%s\n", listener.Addr().String())
+	fmt.Fprintln(stdout, "获取输入：GET /api/review/prompt?logic=<代码逻辑ID>")
+	fmt.Fprintln(stdout, "提交评审：POST /api/review")
+	fmt.Fprintf(stdout, "访问令牌：Bearer %s\n评审人：%s\n只开放这两个接口，按 Ctrl+C 退出。\n", token, reviewer)
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		fmt.Fprintf(stderr, "dieci: 评审 API 服务失败：%v\n", err)
+		return 1
 	}
 	return 0
 }

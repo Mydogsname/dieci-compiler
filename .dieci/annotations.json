@@ -185,10 +185,10 @@
       "id": "ann-00aec16a2ded",
       "kind": "logic",
       "title": "程序入口、命令分发与公共输出结构",
-      "statement": "CLI 包保存版本号和用法文本，定义各命令的 JSON 输出结构，并统一写出缩进 JSON。main 把命令行参数和标准输入输出交给 cli.Run；Run 按第一个参数分发 init、annotate、record、check、review、verify、ui 等命令，并返回 0、1 或 2 的退出码。",
+      "statement": "CLI 包保存版本号和用法文本，定义各命令的 JSON 输出结构，并统一写出关闭 HTML 转义、带缩进的 JSON。main 把命令行参数和标准输入输出交给 cli.Run；Run 按第一个参数分发 init、annotate、record、check、review、verify、ui 等命令，无参数或 help 显示根用法并返回 0，version 输出版本号并返回 0，未知命令返回 2；其他子命令的返回值直接作为 Run 的返回值。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:13.4947483Z",
-      "updatedAt": "2026-12-30T02:30:53.8695968Z"
+      "updatedAt": "2026-12-30T07:14:34.5026634Z"
     },
     {
       "id": "ann-e05fa053caf4",
@@ -229,11 +229,11 @@
     {
       "id": "ann-7424b16baadf",
       "kind": "logic",
-      "title": "review 命令生成输入、提交评审和显示失效状态",
-      "statement": "review prompt 生成 JSON 评审输入；review add 读取 stdin 的评审 JSON；review list 显示有效和待复核状态、原因、结论、评审人及时间。",
+      "title": "review 命令分派输入生成、评审提交、列表和 API",
+      "statement": "review 命令按子命令分派 prompt、add、list 和 api；prompt 生成 JSON 评审输入；add 读取 stdin 的评审 JSON；list 显示有效和待复核状态、原因、结论、评审人及时间。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:14.3270882Z",
-      "updatedAt": "2026-12-30T02:27:14.3270882Z"
+      "updatedAt": "2026-12-30T07:07:03.7972755Z"
     },
     {
       "id": "ann-976fa68bcbdc",
@@ -306,6 +306,24 @@
       "status": "active",
       "createdAt": "2026-12-30T02:27:15.9685228Z",
       "updatedAt": "2026-12-30T02:27:15.9685228Z"
+    },
+    {
+      "id": "ann-52a32532530f",
+      "kind": "logic",
+      "title": "提供评审专用 HTTP API",
+      "statement": "评审 API 只提供两个 HTTP 接口：GET /api/review/prompt?logic=\u003cID\u003e 返回该代码逻辑当前新鲜的评审输入；POST /api/review 接收评审 JSON，校验后追加评审记录。接口必须携带 Bearer 令牌，响应不缓存；空令牌、非法 JSON、尾随内容、超大请求体、错误方法和未知路径会被拒绝。评审人由启动参数确定，请求中的 reviewer 会被覆盖；启动参数指定评审人名称，并可生成或使用给定令牌，且只允许监听本机回环地址。API 不开放评审历史、整文件源码、代码逻辑或代码片段写入、Git 操作。",
+      "status": "active",
+      "createdAt": "2026-12-30T07:07:03.8575798Z",
+      "updatedAt": "2026-12-30T07:07:03.8575798Z"
+    },
+    {
+      "id": "ann-70e759dd6dcf",
+      "kind": "logic",
+      "title": "测试评审 API 和启动命令",
+      "statement": "测试评审 API 只暴露获取输入和提交评审两个接口，拒绝缺失或错误令牌、未知路径、错误方法、非法 JSON、尾随内容和超过大小限制的请求体；提交时评审人由服务端设置并覆盖请求值。测试还覆盖回环监听地址校验、令牌生成，以及 review api 命令拒绝非回环地址和空评审人名称。",
+      "status": "active",
+      "createdAt": "2026-12-30T07:07:16.4151206Z",
+      "updatedAt": "2026-12-30T07:07:16.4151206Z"
     }
   ]
 }
