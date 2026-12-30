@@ -6,7 +6,8 @@
 
 ## 谁是用户
 
-- **AI 用户**通过 CLI 和 JSON 使用完整能力：写代码逻辑、采集代码片段、修改描述、检查漂移、提交语义评审、运行合并前检查。
+- **AI 开发用户**通过 CLI 和 JSON 写代码逻辑、采集代码片段、修改描述、检查漂移、运行合并前检查。
+- **AI 评审用户**通过评审 API 只获取某条代码逻辑的评审输入并提交评审；也可以使用 `dieci review prompt` / `review add`，但隔离场景推荐给 API 地址和令牌。
 - **人用户**通过本地只读页面查看：代码逻辑、代码片段、漂移状态、语义评审和证据。页面不提供写入或审批操作。
 - 本文档是 AI 入口的约定，不是人类 README 的复制品。
 
@@ -23,10 +24,11 @@
 - `record`：采集当前工作区真实代码并关联代码逻辑。
 - `check`：检查已保存代码片段是否仍匹配当前文件。
 - `review prompt` / `review add` / `review list`：生成评审输入、提交评审、查看评审状态。
+- `review api`：启动只开放评审输入和评审提交的本地 HTTP API。
 - `verify`：比较 Git 基线到当前 HEAD 的改动，执行合并前检查。
 - `ui`：人看的只读展示页。
 
-当前**没有**实现：业务注释和向上语义核对、自动调用模型、删除接口、网页写入、Git hook。
+当前**没有**实现：业务注释和向上语义核对、自动调用模型、删除接口、网页写入、Git hook、用户账号和角色系统。
 
 ## 先读：硬规则
 
@@ -43,6 +45,8 @@
 11. **人侧页面只读。** 不要通过网页或 HTML 反推接口；AI 使用 `--json` 和专用命令。
 12. **不要声称未实现的能力。**
 13. **不要绕过 GitHub 合并限制。** 修改通过 Pull Request 提交，等待 `dieci merge check` 成功后再合并；不要直接推送或强制推送 `master`。
+14. **评审 AI 的边界是评审 API 或 `review prompt`。** 不要把完整源码目录和已有评审交给评审 AI；评审 API 令牌只交给负责评审的 AI。
+15. **评审 API 只读评审输入、写评审记录。** 不要把它当成代码写入接口；它没有代码逻辑、代码片段或历史评审接口。
 
 ## 标准流程
 
@@ -52,7 +56,7 @@
 2. 写或更新代码逻辑描述（`annotate add` / `annotate update`）。
 3. 用 `record` 采集改动后的真实代码行范围。
 4. 用 `check --json` 看哪些片段已过期。
-5. 用 `review prompt` 生成评审输入，阅读代码，提交新的语义评审。
+5. 用 `review prompt` 生成评审输入，或启动评审 API，把 API 地址、令牌和代码逻辑 ID 交给独立评审 AI；开发 AI 不提交评审。
 6. 用 `verify --base <基线> --json` 做合并前检查。
 7. 通过 Pull Request 提交，等待 `dieci merge check` 成功；不要直接推送到 `master`。
 
@@ -291,6 +295,74 @@ dieci review list --logic ann-9e5025074d92 --json
 
 历史评审不删除；内容或代码变化后旧记录保留但 `valid` 为 `false`。AI 在判断当前一致性时只能使用有效的最新评审。
 
+### 评审 API
+
+开发 AI 在项目根目录启动评审 API：
+
+```sh
+dieci review api --addr 127.0.0.1:4175 --reviewer-name external-reviewer
+```
+
+启动输出里会包含访问令牌。`--token <令牌>` 可以固定本次运行的令牌；不提供时每次启动都会生成随机令牌。API 只绑定本机回环地址，不支持直接监听公网地址。
+
+接口只有两个，都需要：
+
+```text
+Authorization: Bearer <token>
+```
+
+1. 获取评审输入：
+
+```text
+GET /api/review/prompt?logic=<代码逻辑ID>
+```
+
+```sh
+curl -H "Authorization: Bearer <token>" \
+  "http://127.0.0.1:4175/api/review/prompt?logic=ann-..."
+```
+
+返回：
+
+```json
+{
+  "ok": true,
+  "prompt": {
+    "direction": "down",
+    "logic": { "id": "ann-...", "title": "...", "statement": "...", "logicHash": "..." },
+    "snippets": [ { "snippetId": "snip-...", "codeText": "...", "...": "..." } ],
+    "instructions": [ "..." ]
+  }
+}
+```
+
+2. 提交评审：
+
+```text
+POST /api/review
+Content-Type: application/json
+```
+
+请求体就是 `review add` 使用的评审 JSON。不要填写 `reviewer`；API 会使用启动时指定的 `--reviewer-name`，类型固定为 `ai`。如果请求里带了 `reviewer`，会被服务端覆盖。
+
+成功返回：
+
+```json
+{
+  "ok": true,
+  "review": { "...": "完整评审记录" },
+  "path": ".dieci/reviews.json"
+}
+```
+
+接口边界：
+
+- 只提供“取某条代码逻辑的当前评审输入”和“提交评审”；
+- 不提供评审历史、评审列表、整文件源码读取、代码逻辑或代码片段写入、Git 操作；
+- 数据仍写入当前项目的 `.dieci/reviews.json`；不需要数据库；
+- 令牌是本次服务的调用凭据，不是用户账号或持久身份；不要写进仓库、日志或提交信息；
+- 令牌和 API 只能限制从接口访问的范围。若评审 AI 仍然拥有项目目录访问权限，它仍然可以直接读文件。真正的隔离要把评审 AI 放在只能访问 API 的环境中。
+
 ### 合并前检查
 
 ```sh
@@ -378,6 +450,7 @@ dieci verify --base github/master --json
 - 不要虚构代码片段、行范围、哈希、时间或评审证据。
 - 不要在未获授权时修改业务代码。
 - 不要把只读页面当作写入接口。
+- 不要把评审 API 令牌写进仓库、日志或提交信息；不要把 API 直接暴露到公网。
 - 不要用 `--no-verify` 或修改检查配置来绕过合并前检查；如果条件确实有误，按流程修改并评审。
 - 不要把 `dieci verify` 的结果解释为证明了业务规则正确；它只证明当前数据满足已配置的检查条件。
 
@@ -392,9 +465,10 @@ dieci verify --base github/master --json
 
 - 业务注释、业务层级和向上语义核对；
 - 自动调用模型进行评审；
+- 用户账号、角色系统、持久身份认证和远程评审 API 暴露；
 - 页面上的编辑、采集、评审提交或审批；
 - 删除接口；
 - Git hook、常驻 Windows 服务；
-- 任何绕过人工确认或强制门禁的机制。
+- 任何绕过人工确认或合并前检查的机制。
 
 这些能力实现后，本文件需要同步更新。

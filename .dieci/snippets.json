@@ -1557,6 +1557,346 @@
           "createdAt": "2026-12-30T02:33:55.3436651Z"
         }
       ]
+    },
+    {
+      "id": "snip-f02787dd456b",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 1,
+      "endLine": 164,
+      "codeText": "package cli\n\nimport (\n\t\"encoding/json\"\n\t\"errors\"\n\t\"flag\"\n\t\"fmt\"\n\t\"io\"\n\t\"net\"\n\t\"net/http\"\n\t\"os\"\n\t\"strings\"\n\t\"time\"\n\n\t\"github.com/Mydogsname/dieci-compiler/internal/annotations\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/reviewapi\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/reviews\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/snippets\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/verify\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/webui\"\n)\n\nconst Version = \"0.6.0\"\n\nconst rootUsage = `dieci 记录代码逻辑描述和真实代码片段。\n\n用法：\n  dieci init\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]   # 从 stdin 读取 {kind,title,statement}\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]   # 从 stdin 读取 {id,title,statement}\n  dieci annotate list [--json]\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c文件\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e [--relation implements] [--json]\n  dieci check [--json]                         # 检查当前文件与已保存代码片段是否一致\n  dieci review prompt --logic \u003c代码逻辑ID\u003e      # 输出 JSON 评审输入包\n  dieci review add --from-json [--json]        # 从 stdin 读取一条评审 JSON\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175]     # 启动评审专用 API\n  dieci verify --base \u003cGit基线\u003e [--config \u003c配置路径\u003e] [--json]   # 合并前检查\n  dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面\n  dieci version\n\n当前版本只处理两层：\n- 代码逻辑描述（kind=logic）：说清一段代码在什么条件下做什么、输入输出、副作用和边界。\n- 代码片段：保存工作区文件的实际行范围、代码原文、内容指纹和采集时间。\n\n代码逻辑描述保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json。\nrecord 读取工作区当前文件；不读取 Git commit，不修改代码。\ncheck 只检测漂移，不自动更新片段。其他内容写入仍走 CLI。\n语义评审由 AI 通过 review 命令读写；页面只读展示结果。\nverify 比较基线提交到 HEAD 的代码改动，只使用 Git diff，不在数据里保存 commit。\n`\n\nconst annotateUsage = `用法：\n  dieci annotate add [--kind logic] --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate add --from-json [--json]\n  dieci annotate update --id \u003c代码逻辑ID\u003e --title \u003c标题\u003e --body \u003c正文\u003e [--json]\n  dieci annotate update --from-json [--json]\n  dieci annotate list [--json]\n`\n\nconst recordUsage = `用法：\n  dieci record --logic \u003c代码逻辑ID\u003e --file \u003c工作区相对路径\u003e --start \u003c起始行\u003e --end \u003c结束行\u003e\n               [--relation implements|supports|tests|references] [--json]\n\n读取文件的实际行范围（从 1 开始，含首尾），保存代码原文、哈希与采集时间。\n--logic 可以重复；每个代码片段至少关联一条 kind=logic 的代码逻辑描述。\n不读取 Git commit，不要求文件已提交，不修改代码。\n`\n\nconst reviewUsage = `用法：\n  dieci review prompt --logic \u003c代码逻辑ID\u003e\n  dieci review add --from-json [--json]\n  dieci review list [--logic \u003c代码逻辑ID\u003e] [--json]\n  dieci review api [--addr 127.0.0.1:4175] [--token \u003c令牌\u003e] [--reviewer-name \u003c名字\u003e]\n\nprompt 输出 JSON 评审输入包，只包含当前仍然新鲜的关联代码片段。\nadd 从 stdin 读取评审 JSON，校验目标、哈希、证据行号后写入 .dieci/reviews.json。\nlist 显示评审记录；内容或代码变化后的旧评审会标记为待复核。\napi 只启动评审输入和评审提交接口，供评审 AI 通过 HTTP 调用。\n`\n\ntype addResult struct {\n\tOK    bool                    `json:\"ok\"`\n\tLogic *annotations.Annotation `json:\"logic,omitempty\"`\n\tPath  string                  `json:\"path,omitempty\"`\n\tError string                  `json:\"error,omitempty\"`\n}\n\ntype recordResult struct {\n\tOK          bool                 `json:\"ok\"`\n\tSnippet     *snippets.Snippet    `json:\"snippet,omitempty\"`\n\tCreated     bool                 `json:\"created,omitempty\"`\n\tAddedLogics []snippets.LogicLink `json:\"addedLogics,omitempty\"`\n\tSkipped     int                  `json:\"skipped,omitempty\"`\n\tPath        string               `json:\"path,omitempty\"`\n\tError       string               `json:\"error,omitempty\"`\n}\n\ntype listResult struct {\n\tSchemaVersion int                      `json:\"schemaVersion\"`\n\tAnnotations   []annotations.Annotation `json:\"annotations\"`\n\tSnippets      []snippets.Snippet       `json:\"snippets\"`\n}\n\ntype checkResult struct {\n\tOK          bool             `json:\"ok\"`\n\tGeneratedAt string           `json:\"generatedAt,omitempty\"`\n\tTotal       int              `json:\"total\"`\n\tFresh       int              `json:\"fresh\"`\n\tChanged     int              `json:\"changed\"`\n\tMoved       int              `json:\"moved\"`\n\tMissing     int              `json:\"missing\"`\n\tUnreadable  int              `json:\"unreadable\"`\n\tChecks      []snippets.Check `json:\"checks,omitempty\"`\n\tError       string           `json:\"error,omitempty\"`\n}\n\ntype updateInput struct {\n\tID        string `json:\"id\"`\n\tTitle     string `json:\"title\"`\n\tStatement string `json:\"statement\"`\n}\n\ntype reviewAddResult struct {\n\tOK     bool            `json:\"ok\"`\n\tReview *reviews.Review `json:\"review,omitempty\"`\n\tPath   string          `json:\"path,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype reviewListResult struct {\n\tOK      bool            `json:\"ok\"`\n\tTotal   int             `json:\"total\"`\n\tValid   int             `json:\"valid\"`\n\tStale   int             `json:\"stale\"`\n\tReviews []reviews.State `json:\"reviews\"`\n\tError   string          `json:\"error,omitempty\"`\n}\n\ntype reviewPromptResult struct {\n\tOK     bool            `json:\"ok\"`\n\tPrompt *reviews.Prompt `json:\"prompt,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype verifyErrorResult struct {\n\tOK    bool   `json:\"ok\"`\n\tError string `json:\"error\"`\n}\n\ntype stringList []string\n\nfunc (s *stringList) String() string { return strings.Join(*s, \",\") }\n\nfunc (s *stringList) Set(value string) error {\n\tvalue = strings.TrimSpace(value)\n\tif value == \"\" {\n\t\treturn errors.New(\"参数值不能为空\")\n\t}\n\t*s = append(*s, value)\n\treturn nil\n}",
+      "codeHash": "ad17f1ea69ec7c09a73996323e1637cfaf6d9e9ac75e16c60855f080c09d1618",
+      "capturedAt": "2026-12-30T07:07:02.7233902Z",
+      "logics": [
+        {
+          "logicId": "ann-00aec16a2ded",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:07:02.7233902Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-c97bafd5241d",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 166,
+      "endLine": 196,
+      "codeText": "func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tif len(args) == 0 {\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\t}\n\tswitch args[0] {\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, rootUsage)\n\t\treturn 0\n\tcase \"version\", \"--version\", \"-v\":\n\t\tfmt.Fprintf(stdout, \"dieci %s\\n\", Version)\n\t\treturn 0\n\tcase \"init\":\n\t\treturn runInit(args[1:], stdout, stderr)\n\tcase \"annotate\":\n\t\treturn runAnnotate(args[1:], stdin, stdout, stderr)\n\tcase \"record\":\n\t\treturn runRecord(args[1:], stdout, stderr)\n\tcase \"check\":\n\t\treturn runCheck(args[1:], stdout, stderr)\n\tcase \"review\":\n\t\treturn runReview(args[1:], stdin, stdout, stderr)\n\tcase \"verify\":\n\t\treturn runVerify(args[1:], stdout, stderr)\n\tcase \"ui\":\n\t\treturn runUI(args[1:], stdout, stderr)\n\tdefault:\n\t\tfmt.Fprintf(stderr, \"未知命令：%s\\n\\n%s\", args[0], rootUsage)\n\t\treturn 2\n\t}\n}",
+      "codeHash": "5ce738e9fb119c8887fdb567c19cadeaa8e0c7635af4c3d62071e770683dafd0",
+      "capturedAt": "2026-12-30T07:07:02.9023427Z",
+      "logics": [
+        {
+          "logicId": "ann-00aec16a2ded",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:02.9023427Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-899eee8f8b24",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 916,
+      "endLine": 928,
+      "codeText": "\tcase verify.ConditionReviewNotAccepted:\n\t\treturn \"语义评审不通过\"\n\tdefault:\n\t\treturn condition\n\t}\n}\n\nfunc writeJSON(w io.Writer, value any) {\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\tencoder.SetIndent(\"\", \"  \")\n\t_ = encoder.Encode(value)\n}",
+      "codeHash": "433cdda731a02b39264b17ebbbb9af27233ff896103d56cc03e1d712c170a0ef",
+      "capturedAt": "2026-12-30T07:07:02.9801991Z",
+      "logics": [
+        {
+          "logicId": "ann-00aec16a2ded",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:07:02.9801991Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-41ebd5788ae6",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 237,
+      "endLine": 258,
+      "codeText": "func runInit(args []string, stdout, stderr io.Writer) int {\n\tif len(args) != 0 {\n\t\tfmt.Fprintln(stderr, \"init 不接受参数\")\n\t\treturn 2\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tpath, created, err := annotations.Init(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 初始化失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tstate := \"已存在，保持不变\"\n\tif created {\n\t\tstate = \"已创建\"\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑库%s：%s\\n\", state, path)\n\treturn 0\n}",
+      "codeHash": "17f6b07763a50dbeb5e7426ee945b3ff2708fd45faa8579afe3d23d6c9261229",
+      "capturedAt": "2026-12-30T07:07:03.0856308Z",
+      "logics": [
+        {
+          "logicId": "ann-e05fa053caf4",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.0856308Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-b18169b780f5",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 265,
+      "endLine": 271,
+      "codeText": "\tswitch args[0] {\n\tcase \"add\":\n\t\treturn runAdd(args[1:], stdin, stdout, stderr)\n\tcase \"update\":\n\t\treturn runUpdate(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runList(args[1:], stdout, stderr)",
+      "codeHash": "f0dd759528361516919495ad5b41e3f261670f5e329459340f81048d0273eaa5",
+      "capturedAt": "2026-12-30T07:07:03.1666235Z",
+      "logics": [
+        {
+          "logicId": "ann-a3b4615d3b32",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:07:03.1666235Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-f7420d4f8641",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 281,
+      "endLine": 352,
+      "codeText": "func runAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate add\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tkind := fs.String(\"kind\", \"\", \"代码逻辑类型（可省略，默认 logic）：\"+strings.Join(annotations.KindNames(), \" / \"))\n\ttitle := fs.String(\"title\", \"\", \"标题\")\n\tbody := fs.String(\"body\", \"\", \"代码逻辑描述：说清条件、输入输出、状态变化、副作用和边界\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"kind\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, addResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 写代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tvar input annotations.AddInput\n\tif *fromJSON {\n\t\tif *kind != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --kind/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = annotations.AddInput{\n\t\t\tKind:      *kind,\n\t\t\tTitle:     *title,\n\t\t\tStatement: *body,\n\t\t}\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tadded, err := annotations.Add(cwd, input)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026added,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑已写入：%s\\n类型：%s（%s）\\n标题：%s\\n内容：%s\\n状态：%s\\n文件：%s\\n\",\n\t\tadded.ID,\n\t\tadded.Kind, annotations.KindLabel(added.Kind),\n\t\tadded.Title,\n\t\tadded.Statement,\n\t\tadded.Status,\n\t\tannotations.StoreDir+\"/\"+annotations.StoreFileName,\n\t)\n\treturn 0\n}",
+      "codeHash": "e05ca60c83b984436695c94fa6a350db8f1c755a2c4e354a378867b1bad5f057",
+      "capturedAt": "2026-12-30T07:07:03.2387524Z",
+      "logics": [
+        {
+          "logicId": "ann-a3b4615d3b32",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.2387524Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-9cd4a6ece7a8",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 354,
+      "endLine": 418,
+      "codeText": "func runUpdate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate update\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tid := fs.String(\"id\", \"\", \"要更新的代码逻辑 ID\")\n\ttitle := fs.String(\"title\", \"\", \"新标题\")\n\tbody := fs.String(\"body\", \"\", \"新代码逻辑描述\")\n\tfromJSON := fs.Bool(\"from-json\", false, `从 stdin 读取 JSON：{\"id\",\"title\",\"statement\"}`)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, addResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 更新代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tvar input updateInput\n\tif *fromJSON {\n\t\tif *id != \"\" || *title != \"\" || *body != \"\" {\n\t\t\treturn fail(errors.New(\"--from-json 不能与 --id/--title/--body 同时使用\"))\n\t\t}\n\t\tdecoder := json.NewDecoder(stdin)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t\t}\n\t} else {\n\t\tinput = updateInput{ID: *id, Title: *title, Statement: *body}\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tupdated, err := annotations.Update(cwd, input.ID, annotations.AddInput{\n\t\tKind: \"logic\", Title: input.Title, Statement: input.Statement,\n\t})\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, addResult{\n\t\t\tOK:    true,\n\t\t\tLogic: \u0026updated,\n\t\t\tPath:  annotations.StoreDir + \"/\" + annotations.StoreFileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑已更新：%s\\n标题：%s\\n内容：%s\\n更新时间：%s\\n文件：%s\\n\",\n\t\tupdated.ID, updated.Title, updated.Statement, updated.UpdatedAt,\n\t\tannotations.StoreDir+\"/\"+annotations.StoreFileName)\n\treturn 0\n}",
+      "codeHash": "d5e2753cef7b4e5eb45ee0d81774fed8172f08ad4bd68a43155c4ded3ef4b862",
+      "capturedAt": "2026-12-30T07:07:03.3048249Z",
+      "logics": [
+        {
+          "logicId": "ann-a3b4615d3b32",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.3048249Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-2e192a82e87a",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 420,
+      "endLine": 480,
+      "codeText": "func runList(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"annotate list\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tjsonOut := fs.Bool(\"json\", false, \"输出完整 JSON 代码逻辑库\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tdoc, err := annotations.Load(cwd)\n\tif err != nil {\n\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码逻辑失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tsnippetDoc, err := snippets.Load(cwd)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 读取代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, listResult{\n\t\t\tSchemaVersion: doc.SchemaVersion,\n\t\t\tAnnotations:   doc.Annotations,\n\t\t\tSnippets:      snippetDoc.Snippets,\n\t\t})\n\t\treturn 0\n\t}\n\tlinks := make([]annotations.CodeLink, 0, len(snippetDoc.Snippets))\n\tfor _, snippet := range snippetDoc.Snippets {\n\t\tfor _, logic := range snippet.Logics {\n\t\t\tlinks = append(links, annotations.CodeLink{\n\t\t\t\tLogicID:    logic.LogicID,\n\t\t\t\tPath:       snippet.FilePath,\n\t\t\t\tLanguage:   snippet.Language,\n\t\t\t\tStartLine:  snippet.StartLine,\n\t\t\t\tEndLine:    snippet.EndLine,\n\t\t\t\tRelation:   logic.Relation,\n\t\t\t\tSnippetID:  snippet.ID,\n\t\t\t\tCapturedAt: snippet.CapturedAt,\n\t\t\t})\n\t\t}\n\t}\n\tfmt.Fprintf(stdout, \"代码逻辑（%d 条，代码片段 %d 个）\\n\\n%s\\n\",\n\t\tlen(doc.Annotations), len(snippetDoc.Snippets),\n\t\tannotations.RenderListWithLinks(doc.Annotations, links))\n\treturn 0\n}",
+      "codeHash": "c578bcd411bc9b24f76a122ae99d3776508599701c0e8b885eb0ccf62815c28f",
+      "capturedAt": "2026-12-30T07:07:03.3728505Z",
+      "logics": [
+        {
+          "logicId": "ann-a3b4615d3b32",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.3728505Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-7b21afb4a1d5",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 482,
+      "endLine": 547,
+      "codeText": "func runRecord(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"record\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tvar logicIDs stringList\n\tfs.Var(\u0026logicIDs, \"logic\", \"代码逻辑 ID（kind=logic），可重复\")\n\tfile := fs.String(\"file\", \"\", \"工作区相对文件路径\")\n\tstartLine := fs.Int(\"start\", 0, \"起始行（从 1 开始，包含）\")\n\tendLine := fs.Int(\"end\", 0, \"结束行（包含）\")\n\trelation := fs.String(\"relation\", \"implements\", \"关系：\"+strings.Join(snippets.RelationNames(), \" / \"))\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, recordResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 收集代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := snippets.Record(cwd, snippets.Input{\n\t\tLogicIDs:  logicIDs,\n\t\tFilePath:  *file,\n\t\tStartLine: *startLine,\n\t\tEndLine:   *endLine,\n\t\tRelation:  *relation,\n\t})\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, recordResult{\n\t\t\tOK:          true,\n\t\t\tSnippet:     \u0026result.Snippet,\n\t\t\tCreated:     result.Created,\n\t\t\tAddedLogics: result.AddedLogics,\n\t\t\tSkipped:     result.Skipped,\n\t\t\tPath:        snippets.StoreDir + \"/\" + snippets.FileName,\n\t\t})\n\t\treturn 0\n\t}\n\tstate := \"复用已有代码片段\"\n\tif result.Created {\n\t\tstate = \"新增代码片段\"\n\t}\n\tfmt.Fprintf(stdout, \"%s：%s\\n位置：%s:%d-%d（%s）\\n采集时间：%s\\n新增代码逻辑关系：%d，跳过已存在：%d\\n\",\n\t\tstate, result.Snippet.ID, result.Snippet.FilePath,\n\t\tresult.Snippet.StartLine, result.Snippet.EndLine, result.Snippet.Language,\n\t\tresult.Snippet.CapturedAt, len(result.AddedLogics), result.Skipped)\n\tfor _, logic := range result.AddedLogics {\n\t\tfmt.Fprintf(stdout, \"- %s（%s）\\n\", logic.LogicID, logic.Relation)\n\t}\n\tfmt.Fprintf(stdout, \"文件：%s\\n\", snippets.StoreDir+\"/\"+snippets.FileName)\n\treturn 0\n}",
+      "codeHash": "05a209f930fa39a2b70f66ec60212babbef6beff7ce56e3cd99e1e3f0850e648",
+      "capturedAt": "2026-12-30T07:07:03.4404655Z",
+      "logics": [
+        {
+          "logicId": "ann-a80d34c5b12c",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.4404655Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-8b5a01d1f236",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 549,
+      "endLine": 715,
+      "codeText": "func runReview(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tif len(args) == 0 {\n\t\tfmt.Fprint(stderr, reviewUsage)\n\t\treturn 2\n\t}\n\tswitch args[0] {\n\tcase \"prompt\":\n\t\treturn runReviewPrompt(args[1:], stdout, stderr)\n\tcase \"add\":\n\t\treturn runReviewAdd(args[1:], stdin, stdout, stderr)\n\tcase \"list\":\n\t\treturn runReviewList(args[1:], stdout, stderr)\n\tcase \"api\":\n\t\treturn runReviewAPI(args[1:], stdout, stderr)\n\tcase \"help\", \"-h\", \"--help\":\n\t\tfmt.Fprint(stdout, reviewUsage)\n\t\treturn 0\n\tdefault:\n\t\tfmt.Fprintf(stderr, \"未知 review 子命令：%s\\n\\n%s\", args[0], reviewUsage)\n\t\treturn 2\n\t}\n}\n\nfunc runReviewPrompt(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review prompt\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tlogicID := fs.String(\"logic\", \"\", \"代码逻辑 ID\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\twriteJSON(stdout, reviewPromptResult{OK: false, Error: err.Error()})\n\t\tfmt.Fprintf(stderr, \"dieci: 生成评审输入失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tprompt, err := reviews.BuildPrompt(cwd, *logicID)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\twriteJSON(stdout, reviewPromptResult{OK: true, Prompt: \u0026prompt})\n\treturn 0\n}\n\nfunc runReviewAdd(args []string, stdin io.Reader, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review add\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tfromJSON := fs.Bool(\"from-json\", false, \"从 stdin 读取评审 JSON\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewAddResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 写入语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tif !*fromJSON {\n\t\treturn fail(errors.New(\"review add 需要 --from-json，评审内容从 stdin 读取\"))\n\t}\n\tvar input reviews.Input\n\tdecoder := json.NewDecoder(stdin)\n\tdecoder.DisallowUnknownFields()\n\tif err := decoder.Decode(\u0026input); err != nil {\n\t\treturn fail(fmt.Errorf(\"读取 stdin JSON 失败：%w\", err))\n\t}\n\tvar trailing any\n\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\treturn fail(errors.New(\"stdin JSON 后有多余内容\"))\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\treview, err := reviews.Add(cwd, input)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, reviewAddResult{\n\t\t\tOK: true, Review: \u0026review, Path: reviews.StoreDir + \"/\" + reviews.FileName,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"语义评审已写入：%s\\n代码逻辑：%s\\n结论：%s\\n评审人：%s/%s\\n目标片段：%d\\n文件：%s\\n\",\n\t\treview.ID, review.LogicID, review.Verdict,\n\t\treview.Reviewer.Type, review.Reviewer.Name, len(review.Targets),\n\t\treviews.StoreDir+\"/\"+reviews.FileName)\n\treturn 0\n}\n\nfunc runReviewList(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review list\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tlogicID := fs.String(\"logic\", \"\", \"只显示该代码逻辑的评审\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, reviewListResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 读取语义评审失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tstates, err := reviews.ListStates(cwd, strings.TrimSpace(*logicID))\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tvalid := 0\n\tfor _, state := range states {\n\t\tif state.Valid {\n\t\t\tvalid++\n\t\t}\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, reviewListResult{\n\t\t\tOK: true, Total: len(states), Valid: valid, Stale: len(states) - valid, Reviews: states,\n\t\t})\n\t\treturn 0\n\t}\n\tfmt.Fprintf(stdout, \"语义评审：%d 条（有效 %d，待复核 %d）\\n\", len(states), valid, len(states)-valid)\n\tfor _, state := range states {\n\t\tstatus := \"有效\"\n\t\tif !state.Valid {\n\t\t\tstatus = \"待复核\"\n\t\t}\n\t\tfmt.Fprintf(stdout, \"[%s] %s 代码逻辑 %s：%s（%s/%s，%s）\\n\",\n\t\t\tstatus, state.ID, state.LogicID, state.Verdict,\n\t\t\tstate.Reviewer.Type, state.Reviewer.Name, state.CreatedAt)\n\t\tif !state.Valid {\n\t\t\tfmt.Fprintf(stdout, \"  原因：%s\\n\", strings.Join(state.Reasons, \"；\"))\n\t\t}\n\t}\n\treturn 0\n}",
+      "codeHash": "4ba05be46430c8c06239f895298c2e26920c718ee125eb63747590c0ec826723",
+      "capturedAt": "2026-12-30T07:07:03.5205779Z",
+      "logics": [
+        {
+          "logicId": "ann-7424b16baadf",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.5205779Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-cb148db64f9f",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 779,
+      "endLine": 839,
+      "codeText": "func runCheck(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"check\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, checkResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 检查代码片段失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tchecks, err := snippets.CheckAll(cwd)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tsummary := snippets.SummarizeChecks(checks)\n\tif *jsonOut {\n\t\twriteJSON(stdout, checkResult{\n\t\t\tOK:          true,\n\t\t\tGeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),\n\t\t\tTotal:       summary.Total,\n\t\t\tFresh:       summary.Fresh,\n\t\t\tChanged:     summary.Changed,\n\t\t\tMoved:       summary.Moved,\n\t\t\tMissing:     summary.Missing,\n\t\t\tUnreadable:  summary.Unreadable,\n\t\t\tChecks:      checks,\n\t\t})\n\t} else {\n\t\tfmt.Fprintf(stdout, \"代码片段检查：%d 个（正常 %d，变化 %d，移动 %d，缺失 %d，无法读取 %d）\\n\",\n\t\t\tsummary.Total, summary.Fresh, summary.Changed, summary.Moved, summary.Missing, summary.Unreadable)\n\t\tfor _, check := range checks {\n\t\t\tif check.Status == snippets.CheckFresh {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tlocation := check.FilePath\n\t\t\tif check.Status == snippets.CheckMoved {\n\t\t\t\tlocation = fmt.Sprintf(\"%s 已移动到 %d-%d 行\", check.FilePath, check.CurrentStartLine, check.CurrentEndLine)\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s] %s %s：%s\\n\", check.Status, check.SnippetID, location, check.Message)\n\t\t}\n\t}\n\tif summary.Fresh != summary.Total {\n\t\treturn 1\n\t}\n\treturn 0\n}",
+      "codeHash": "7b1d9a16bdd9bb059fa052cbc08d2a6d1f49186c65b9c6b9fb1ccb541aebde16",
+      "capturedAt": "2026-12-30T07:07:03.5863704Z",
+      "logics": [
+        {
+          "logicId": "ann-959f7de66bab",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.5863704Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-68bee901c7ee",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 841,
+      "endLine": 921,
+      "codeText": "func runVerify(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"verify\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\tbase := fs.String(\"base\", \"\", \"用于比较的 Git 基线提交\")\n\tconfigPath := fs.String(\"config\", \"\", \"检查条件配置路径，默认 .dieci/verify.json\")\n\tjsonOut := fs.Bool(\"json\", false, \"输出 JSON\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tfail := func(err error) int {\n\t\tif *jsonOut {\n\t\t\twriteJSON(stdout, verifyErrorResult{OK: false, Error: err.Error()})\n\t\t}\n\t\tfmt.Fprintf(stderr, \"dieci: 合并前检查失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tconfig, err := verify.LoadConfig(cwd, *configPath)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tresult, err := verify.Run(cwd, *base, config)\n\tif err != nil {\n\t\treturn fail(err)\n\t}\n\tif *jsonOut {\n\t\twriteJSON(stdout, result)\n\t} else {\n\t\tstate := \"通过\"\n\t\tif !result.OK {\n\t\t\tstate = \"未通过\"\n\t\t}\n\t\tfmt.Fprintf(stdout, \"合并前检查：%s\\n基线：%s（%s）\\n本次改动：%d 个文件，%d 行代码\\n活动代码逻辑：%d 条，受影响：%d 条\\n\",\n\t\t\tstate, result.Base, result.BaseCommit, result.ChangedFiles, result.ChangedLines,\n\t\t\tresult.ActiveLogics, result.AffectedLogics)\n\t\tfor _, violation := range result.Violations {\n\t\t\tlocation := \"\"\n\t\t\tif violation.Path != \"\" {\n\t\t\t\tlocation += \" \" + violation.Path\n\t\t\t\tif violation.StartLine \u003e 0 {\n\t\t\t\t\tlocation += fmt.Sprintf(\":%d-%d\", violation.StartLine, violation.EndLine)\n\t\t\t\t}\n\t\t\t}\n\t\t\tif violation.LogicID != \"\" {\n\t\t\t\tlocation += \" 代码逻辑 \" + violation.LogicID\n\t\t\t}\n\t\t\tfmt.Fprintf(stdout, \"[%s]%s：%s\\n\", conditionLabel(violation.Condition), location, violation.Message)\n\t\t}\n\t}\n\tif !result.OK {\n\t\treturn 1\n\t}\n\treturn 0\n}\n\nfunc conditionLabel(condition string) string {\n\tswitch condition {\n\tcase verify.ConditionChangedLinesUncovered:\n\t\treturn \"改动行未记录\"\n\tcase verify.ConditionAffectedNoSnippet:\n\t\treturn \"受影响代码逻辑没有当前片段\"\n\tcase verify.ConditionReviewMissing:\n\t\treturn \"缺少语义评审\"\n\tcase verify.ConditionReviewStale:\n\t\treturn \"语义评审待复核\"\n\tcase verify.ConditionReviewNotAccepted:\n\t\treturn \"语义评审不通过\"\n\tdefault:\n\t\treturn condition\n\t}\n}",
+      "codeHash": "1b04b4a7d02a2d7909d3822cf52091c46626ed0e129978663507fa6c66773385",
+      "capturedAt": "2026-12-30T07:07:03.6521746Z",
+      "logics": [
+        {
+          "logicId": "ann-976fa68bcbdc",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.6521746Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-1ff5a3c62553",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 198,
+      "endLine": 235,
+      "codeText": "func runUI(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"ui\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\taddr := fs.String(\"addr\", \"127.0.0.1:4173\", \"只读界面监听地址，仅允许本机回环地址\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tif err := webui.ValidateListenAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 无法监听 %s：%v\\n\", *addr, err)\n\t\treturn 1\n\t}\n\tdefer listener.Close()\n\tfmt.Fprintf(stdout, \"只读界面：http://%s\\n数据目录：%s/%s\\n按 Ctrl+C 退出。\\n\",\n\t\tlistener.Addr().String(), cwd, \".dieci\")\n\tserver := \u0026http.Server{Handler: webui.Handler(cwd)}\n\tif err := server.Serve(listener); err != nil \u0026\u0026 !errors.Is(err, http.ErrServerClosed) {\n\t\tfmt.Fprintf(stderr, \"dieci: 界面服务失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\treturn 0\n}",
+      "codeHash": "7d8491cda09b657651ad1ac2a92cc08e28bf4e2e5730baaa99549c3b3e40d743",
+      "capturedAt": "2026-12-30T07:07:03.7204299Z",
+      "logics": [
+        {
+          "logicId": "ann-71f6418e2172",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:03.7204299Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-2b8552c141f6",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 717,
+      "endLine": 777,
+      "codeText": "func runReviewAPI(args []string, stdout, stderr io.Writer) int {\n\tfs := flag.NewFlagSet(\"review api\", flag.ContinueOnError)\n\tfs.SetOutput(stderr)\n\taddr := fs.String(\"addr\", \"127.0.0.1:4175\", \"评审 API 监听地址，仅允许本机回环地址\")\n\ttokenFlag := fs.String(\"token\", \"\", \"访问令牌；省略时生成本次运行的一次性令牌\")\n\treviewerName := fs.String(\"reviewer-name\", \"review-api\", \"写入评审记录的评审人名称\")\n\tif err := fs.Parse(args); err != nil {\n\t\tif errors.Is(err, flag.ErrHelp) {\n\t\t\treturn 0\n\t\t}\n\t\treturn 2\n\t}\n\tif fs.NArg() != 0 {\n\t\tfmt.Fprintf(stderr, \"不接受位置参数：%s\\n\", strings.Join(fs.Args(), \" \"))\n\t\treturn 2\n\t}\n\tif err := reviewapi.ValidateLoopbackAddr(*addr); err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\treviewer := strings.TrimSpace(*reviewerName)\n\tif reviewer == \"\" {\n\t\tfmt.Fprintln(stderr, \"dieci: --reviewer-name 不能为空\")\n\t\treturn 1\n\t}\n\ttoken := strings.TrimSpace(*tokenFlag)\n\tif token == \"\" {\n\t\tgenerated, err := reviewapi.GenerateToken()\n\t\tif err != nil {\n\t\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\t\treturn 1\n\t\t}\n\t\ttoken = generated\n\t}\n\tcwd, err := os.Getwd()\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\thandler, err := reviewapi.NewHandler(cwd, token, reviewer)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: %v\\n\", err)\n\t\treturn 1\n\t}\n\tlistener, err := net.Listen(\"tcp\", *addr)\n\tif err != nil {\n\t\tfmt.Fprintf(stderr, \"dieci: 无法监听 %s：%v\\n\", *addr, err)\n\t\treturn 1\n\t}\n\tdefer listener.Close()\n\tfmt.Fprintf(stdout, \"评审 API：http://%s\\n\", listener.Addr().String())\n\tfmt.Fprintln(stdout, \"获取输入：GET /api/review/prompt?logic=\u003c代码逻辑ID\u003e\")\n\tfmt.Fprintln(stdout, \"提交评审：POST /api/review\")\n\tfmt.Fprintf(stdout, \"访问令牌：Bearer %s\\n评审人：%s\\n只开放这两个接口，按 Ctrl+C 退出。\\n\", token, reviewer)\n\tserver := \u0026http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}\n\tif err := server.Serve(listener); err != nil \u0026\u0026 !errors.Is(err, http.ErrServerClosed) {\n\t\tfmt.Fprintf(stderr, \"dieci: 评审 API 服务失败：%v\\n\", err)\n\t\treturn 1\n\t}\n\treturn 0\n}",
+      "codeHash": "d7a8d9e4100c7d2743f6518905faa19eb13eff72ba782c8c4625147dd9ddad0d",
+      "capturedAt": "2026-12-30T07:07:16.1521748Z",
+      "logics": [
+        {
+          "logicId": "ann-52a32532530f",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:07:16.1521748Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-aba087f2140c",
+      "filePath": "internal/reviewapi/server.go",
+      "language": "go",
+      "startLine": 1,
+      "endLine": 115,
+      "codeText": "package reviewapi\n\nimport (\n\t\"crypto/rand\"\n\t\"crypto/subtle\"\n\t\"encoding/hex\"\n\t\"encoding/json\"\n\t\"errors\"\n\t\"fmt\"\n\t\"io\"\n\t\"net\"\n\t\"net/http\"\n\t\"strings\"\n\t\"unicode/utf8\"\n\n\t\"github.com/Mydogsname/dieci-compiler/internal/reviews\"\n)\n\nconst (\n\tMaxBodyBytes = 8 \u003c\u003c 20\n\tReviewPath   = \".dieci/reviews.json\"\n)\n\ntype promptResponse struct {\n\tOK     bool            `json:\"ok\"`\n\tPrompt *reviews.Prompt `json:\"prompt,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype reviewResponse struct {\n\tOK     bool            `json:\"ok\"`\n\tReview *reviews.Review `json:\"review,omitempty\"`\n\tPath   string          `json:\"path,omitempty\"`\n\tError  string          `json:\"error,omitempty\"`\n}\n\ntype errorResponse struct {\n\tOK    bool   `json:\"ok\"`\n\tError string `json:\"error\"`\n}\n\n// NewHandler 只开放评审输入和评审提交，不暴露代码写入、评审历史或源码读取。\nfunc NewHandler(root, token, reviewerName string) (http.Handler, error) {\n\ttoken = strings.TrimSpace(token)\n\treviewerName = strings.TrimSpace(reviewerName)\n\tif token == \"\" {\n\t\treturn nil, errors.New(\"评审 API 必须设置访问令牌\")\n\t}\n\tif reviewerName == \"\" {\n\t\treturn nil, errors.New(\"评审人名称不能为空\")\n\t}\n\tif utf8.RuneCountInString(reviewerName) \u003e 200 {\n\t\treturn nil, errors.New(\"评审人名称太长（最多 200 字符）\")\n\t}\n\n\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"/api/review/prompt\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodGet {\n\t\t\tmethodNotAllowed(w, http.MethodGet)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tlogicID := strings.TrimSpace(r.URL.Query().Get(\"logic\"))\n\t\tif logicID == \"\" {\n\t\t\twriteError(w, http.StatusBadRequest, \"缺少 logic 参数\")\n\t\t\treturn\n\t\t}\n\t\tprompt, err := reviews.BuildPrompt(root, logicID)\n\t\tif err != nil {\n\t\t\twriteError(w, promptErrorStatus(err), err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, promptResponse{OK: true, Prompt: \u0026prompt})\n\t})\n\n\tmux.HandleFunc(\"/api/review\", func(w http.ResponseWriter, r *http.Request) {\n\t\tif r.Method != http.MethodPost {\n\t\t\tmethodNotAllowed(w, http.MethodPost)\n\t\t\treturn\n\t\t}\n\t\tif !authorized(r, token) {\n\t\t\tunauthorized(w)\n\t\t\treturn\n\t\t}\n\t\tr.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)\n\t\tvar input reviews.Input\n\t\tdecoder := json.NewDecoder(r.Body)\n\t\tdecoder.DisallowUnknownFields()\n\t\tif err := decoder.Decode(\u0026input); err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 无效：\"+err.Error())\n\t\t\treturn\n\t\t}\n\t\tvar trailing any\n\t\tif err := decoder.Decode(\u0026trailing); err != io.EOF {\n\t\t\twriteError(w, http.StatusBadRequest, \"评审 JSON 后有多余内容\")\n\t\t\treturn\n\t\t}\n\t\tinput.Reviewer = reviews.Reviewer{Type: reviews.ReviewerAI, Name: reviewerName}\n\t\treview, err := reviews.Add(root, input)\n\t\tif err != nil {\n\t\t\twriteError(w, http.StatusBadRequest, err.Error())\n\t\t\treturn\n\t\t}\n\t\twriteJSON(w, http.StatusOK, reviewResponse{OK: true, Review: \u0026review, Path: ReviewPath})\n\t})\n\n\tmux.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\twriteError(w, http.StatusNotFound, \"未知接口\")\n\t})\n\treturn mux, nil\n}\n",
+      "codeHash": "db4f107f867d43250b66feede4844f208325ba1c844516e15b287ab0f7dc3e5f",
+      "capturedAt": "2026-12-30T07:07:16.2329234Z",
+      "logics": [
+        {
+          "logicId": "ann-52a32532530f",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:16.2329234Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-f5aad00ba670",
+      "filePath": "internal/reviewapi/server.go",
+      "language": "go",
+      "startLine": 116,
+      "endLine": 180,
+      "codeText": "func promptErrorStatus(err error) int {\n\tif strings.Contains(err.Error(), \"代码逻辑不存在\") {\n\t\treturn http.StatusNotFound\n\t}\n\treturn http.StatusBadRequest\n}\n\nfunc authorized(r *http.Request, token string) bool {\n\theader := r.Header.Get(\"Authorization\")\n\tconst prefix = \"Bearer \"\n\tif len(header) \u003c= len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {\n\t\treturn false\n\t}\n\tprovided := strings.TrimSpace(header[len(prefix):])\n\treturn subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1\n}\n\nfunc unauthorized(w http.ResponseWriter) {\n\tw.Header().Set(\"WWW-Authenticate\", `Bearer realm=\"dieci review api\"`)\n\twriteError(w, http.StatusUnauthorized, \"未授权\")\n}\n\nfunc methodNotAllowed(w http.ResponseWriter, allowed string) {\n\tw.Header().Set(\"Allow\", allowed)\n\twriteError(w, http.StatusMethodNotAllowed, \"只支持 \"+allowed)\n}\n\nfunc writeError(w http.ResponseWriter, status int, message string) {\n\twriteJSON(w, status, errorResponse{OK: false, Error: message})\n}\n\nfunc writeJSON(w http.ResponseWriter, status int, value any) {\n\tw.Header().Set(\"Content-Type\", \"application/json; charset=utf-8\")\n\tw.Header().Set(\"Cache-Control\", \"no-store\")\n\tw.WriteHeader(status)\n\tencoder := json.NewEncoder(w)\n\tencoder.SetEscapeHTML(false)\n\t_ = encoder.Encode(value)\n}\n\nfunc GenerateToken() (string, error) {\n\tbuffer := make([]byte, 32)\n\tif _, err := rand.Read(buffer); err != nil {\n\t\treturn \"\", fmt.Errorf(\"生成评审 API 访问令牌失败：%w\", err)\n\t}\n\treturn hex.EncodeToString(buffer), nil\n}\n\nfunc ValidateLoopbackAddr(addr string) error {\n\thost, port, err := net.SplitHostPort(addr)\n\tif err != nil {\n\t\treturn fmt.Errorf(\"监听地址必须为 host:port，例如 127.0.0.1:4175：%w\", err)\n\t}\n\tif strings.TrimSpace(port) == \"\" {\n\t\treturn errors.New(\"监听地址必须包含端口\")\n\t}\n\tif host == \"localhost\" {\n\t\treturn nil\n\t}\n\tip := net.ParseIP(host)\n\tif ip == nil || !ip.IsLoopback() {\n\t\treturn errors.New(\"评审 API 只能绑定本机回环地址（127.0.0.1、::1 或 localhost）\")\n\t}\n\treturn nil\n}",
+      "codeHash": "ea7ad951ed87f3effd4e50d04b1e698beba8ab35263887b6e441d30685cf5d74",
+      "capturedAt": "2026-12-30T07:07:16.3206895Z",
+      "logics": [
+        {
+          "logicId": "ann-52a32532530f",
+          "relation": "implements",
+          "createdAt": "2026-12-30T07:07:16.3206895Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-c1ec2dcd5f91",
+      "filePath": "internal/reviewapi/server_test.go",
+      "language": "go",
+      "startLine": 1,
+      "endLine": 236,
+      "codeText": "package reviewapi\n\nimport (\n\t\"bytes\"\n\t\"encoding/json\"\n\t\"io\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"net/url\"\n\t\"os\"\n\t\"path/filepath\"\n\t\"strings\"\n\t\"testing\"\n\n\t\"github.com/Mydogsname/dieci-compiler/internal/annotations\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/reviews\"\n\t\"github.com/Mydogsname/dieci-compiler/internal/snippets\"\n)\n\nconst sampleCode = \"package order\\n\\nfunc validate(amount int) bool {\\n\\treturn amount \u003e 0\\n}\\n\"\n\nfunc setupAPIProject(t *testing.T) (string, string) {\n\tt.Helper()\n\troot := t.TempDir()\n\tlogic, err := annotations.Add(root, annotations.AddInput{\n\t\tTitle: \"校验订单金额\", Statement: \"金额大于零时返回 true，否则返回 false。\",\n\t})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif err := os.MkdirAll(filepath.Join(root, \"src\"), 0o755); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif err := os.WriteFile(filepath.Join(root, \"src\", \"order.go\"), []byte(sampleCode), 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif _, err := snippets.Record(root, snippets.Input{\n\t\tLogicIDs: []string{logic.ID}, FilePath: \"src/order.go\", StartLine: 3, EndLine: 5,\n\t}); err != nil {\n\t\tt.Fatal(err)\n\t}\n\treturn root, logic.ID\n}\n\nfunc apiRequest(t *testing.T, method, target, token, body string) (int, []byte, http.Header) {\n\tt.Helper()\n\trequest, err := http.NewRequest(method, target, strings.NewReader(body))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif token != \"\" {\n\t\trequest.Header.Set(\"Authorization\", \"Bearer \"+token)\n\t}\n\tif body != \"\" {\n\t\trequest.Header.Set(\"Content-Type\", \"application/json\")\n\t}\n\tresponse, err := http.DefaultClient.Do(request)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tdefer response.Body.Close()\n\tdata, err := io.ReadAll(response.Body)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\treturn response.StatusCode, data, response.Header\n}\n\nfunc TestReviewAPIExposesOnlyReviewCapabilities(t *testing.T) {\n\troot, logicID := setupAPIProject(t)\n\thandler, err := NewHandler(root, \"secret-token\", \"review-api-test\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tserver := httptest.NewServer(handler)\n\tdefer server.Close()\n\n\tpromptURL := server.URL + \"/api/review/prompt?logic=\" + url.QueryEscape(logicID)\n\tstatus, body, header := apiRequest(t, http.MethodGet, promptURL, \"\", \"\")\n\tif status != http.StatusUnauthorized || header.Get(\"Cache-Control\") != \"no-store\" {\n\t\tt.Fatalf(\"missing token status=%d header=%v body=%s\", status, header, body)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodGet, promptURL, \"wrong-token\", \"\")\n\tif status != http.StatusUnauthorized {\n\t\tt.Fatalf(\"wrong token status=%d body=%s\", status, body)\n\t}\n\n\tstatus, body, header = apiRequest(t, http.MethodGet, promptURL, \"secret-token\", \"\")\n\tif status != http.StatusOK || header.Get(\"Content-Type\") != \"application/json; charset=utf-8\" {\n\t\tt.Fatalf(\"prompt status=%d header=%v body=%s\", status, header, body)\n\t}\n\tvar promptEnvelope promptResponse\n\tif err := json.Unmarshal(body, \u0026promptEnvelope); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !promptEnvelope.OK || promptEnvelope.Prompt == nil ||\n\t\tpromptEnvelope.Prompt.Logic.ID != logicID ||\n\t\tlen(promptEnvelope.Prompt.Snippets) != 1 {\n\t\tt.Fatalf(\"unexpected prompt response: %s\", body)\n\t}\n\tprompt := promptEnvelope.Prompt\n\tinput := reviews.Input{\n\t\tDirection: prompt.Direction,\n\t\tLogicID:   prompt.Logic.ID,\n\t\tLogicHash: prompt.Logic.LogicHash,\n\t\tTargets: []reviews.Target{{\n\t\t\tSnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,\n\t\t}},\n\t\tReviewer: reviews.Reviewer{Type: reviews.ReviewerHuman, Name: \"client-supplied\"},\n\t\tClaims: []reviews.ClaimInput{{\n\t\t\tText: \"金额大于零时返回 true。\", Status: reviews.ClaimSupported,\n\t\t\tEvidence: []reviews.EvidenceInput{{\n\t\t\t\tSnippetID: prompt.Snippets[0].SnippetID, StartLine: 4, EndLine: 4,\n\t\t\t}},\n\t\t}},\n\t}\n\treviewJSON, err := json.Marshal(input)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tstatus, body, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"secret-token\", string(reviewJSON))\n\tif status != http.StatusOK {\n\t\tt.Fatalf(\"submit status=%d body=%s\", status, body)\n\t}\n\tvar result reviewResponse\n\tif err := json.Unmarshal(body, \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !result.OK || result.Review == nil || result.Review.Verdict != reviews.VerdictConsistent ||\n\t\tresult.Review.Reviewer.Type != reviews.ReviewerAI ||\n\t\tresult.Review.Reviewer.Name != \"review-api-test\" || result.Path != ReviewPath {\n\t\tt.Fatalf(\"unexpected review response: %s\", body)\n\t}\n\tstates, err := reviews.ListStates(root, logicID)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(states) != 1 || !states[0].Valid {\n\t\tt.Fatalf(\"submitted review is not valid: %#v\", states)\n\t}\n\n\tstatus, _, _ = apiRequest(t, http.MethodPost, promptURL, \"secret-token\", \"{}\")\n\tif status != http.StatusMethodNotAllowed {\n\t\tt.Fatalf(\"POST prompt status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review\", \"secret-token\", \"\")\n\tif status != http.StatusMethodNotAllowed {\n\t\tt.Fatalf(\"GET review status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/list\", \"secret-token\", \"\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"review list endpoint status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/annotate\", \"secret-token\", \"{}\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"annotation endpoint status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/prompt\", \"secret-token\", \"\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"missing logic status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodGet, server.URL+\"/api/review/prompt?logic=ann-missing\", \"secret-token\", \"\")\n\tif status != http.StatusNotFound {\n\t\tt.Fatalf(\"missing logic ID status=%d\", status)\n\t}\n}\n\nfunc TestReviewAPIRejectsInvalidJSONAndOversizedBody(t *testing.T) {\n\troot, _ := setupAPIProject(t)\n\thandler, err := NewHandler(root, \"token\", \"reviewer\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tserver := httptest.NewServer(handler)\n\tdefer server.Close()\n\n\tstatus, _, _ := apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", \"{\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"invalid JSON status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", \"{} {}\")\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"trailing JSON status=%d\", status)\n\t}\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"\", \"{}\")\n\tif status != http.StatusUnauthorized {\n\t\tt.Fatalf(\"missing token submission status=%d\", status)\n\t}\n\ttooLarge := bytes.Repeat([]byte(\"a\"), MaxBodyBytes+1)\n\tstatus, _, _ = apiRequest(t, http.MethodPost, server.URL+\"/api/review\", \"token\", string(tooLarge))\n\tif status != http.StatusBadRequest {\n\t\tt.Fatalf(\"oversized body status=%d\", status)\n\t}\n}\n\nfunc TestHandlerConfiguration(t *testing.T) {\n\troot := t.TempDir()\n\tif _, err := NewHandler(root, \"\", \"reviewer\"); err == nil {\n\t\tt.Fatal(\"empty token accepted\")\n\t}\n\tif _, err := NewHandler(root, \"token\", \"  \"); err == nil {\n\t\tt.Fatal(\"empty reviewer accepted\")\n\t}\n\tif _, err := NewHandler(root, \"token\", strings.Repeat(\"x\", 201)); err == nil {\n\t\tt.Fatal(\"long reviewer accepted\")\n\t}\n}\n\nfunc TestGenerateToken(t *testing.T) {\n\tfirst, err := GenerateToken()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tsecond, err := GenerateToken()\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(first) != 64 || len(second) != 64 || first == second {\n\t\tt.Fatalf(\"unexpected tokens: %q %q\", first, second)\n\t}\n}\n\nfunc TestValidateLoopbackAddr(t *testing.T) {\n\tgood := []string{\"127.0.0.1:4175\", \"localhost:4175\", \"[::1]:4175\", \"127.0.0.1:0\"}\n\tfor _, addr := range good {\n\t\tif err := ValidateLoopbackAddr(addr); err != nil {\n\t\t\tt.Fatalf(\"%s should be allowed: %v\", addr, err)\n\t\t}\n\t}\n\tbad := []string{\"0.0.0.0:4175\", \"192.168.1.2:4175\", \":4175\", \"127.0.0.1\", \"http://127.0.0.1\", \"127.0.0.1:\"}\n\tfor _, addr := range bad {\n\t\tif err := ValidateLoopbackAddr(addr); err == nil {\n\t\t\tt.Fatalf(\"%s should be rejected\", addr)\n\t\t}\n\t}\n}",
+      "codeHash": "55187080a83f66ad83570d894bf6b027c37458146350c24b81de680cc98b5de6",
+      "capturedAt": "2026-12-30T07:07:16.4758943Z",
+      "logics": [
+        {
+          "logicId": "ann-70e759dd6dcf",
+          "relation": "tests",
+          "createdAt": "2026-12-30T07:07:16.4758943Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-d7eed2055e3d",
+      "filePath": "internal/cli/cli_test.go",
+      "language": "go",
+      "startLine": 524,
+      "endLine": 537,
+      "codeText": "func TestCLIReviewAPIRejectsInvalidStartupOptions(t *testing.T) {\n\tt.Chdir(t.TempDir())\n\tif code, _, errOut := run(t, \"\", \"init\"); code != 0 {\n\t\tt.Fatalf(\"init failed: %s\", errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"review\", \"api\", \"--addr\", \"0.0.0.0:4175\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"只能绑定本机回环地址\") {\n\t\tt.Fatalf(\"non-loopback API unexpected: %d %q\", code, errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"review\", \"api\", \"--addr\", \"127.0.0.1:0\", \"--reviewer-name\", \" \"); code != 1 ||\n\t\t!strings.Contains(errOut, \"--reviewer-name 不能为空\") {\n\t\tt.Fatalf(\"empty reviewer unexpected: %d %q\", code, errOut)\n\t}\n}",
+      "codeHash": "c94d9571fabcdb2af9b9f4179e683cb9df02461f8f87a796d72122d0d0ad5f31",
+      "capturedAt": "2026-12-30T07:07:16.5585655Z",
+      "logics": [
+        {
+          "logicId": "ann-70e759dd6dcf",
+          "relation": "tests",
+          "createdAt": "2026-12-30T07:07:16.5585655Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-006701bba06e",
+      "filePath": "internal/cli/cli.go",
+      "language": "go",
+      "startLine": 777,
+      "endLine": 779,
+      "codeText": "}\n\nfunc runCheck(args []string, stdout, stderr io.Writer) int {",
+      "codeHash": "d77902e0cf101222f0393d208670e67250f4ef76a62fe1aa1503b5c3bfbbc8b0",
+      "capturedAt": "2026-12-30T07:08:03.9254498Z",
+      "logics": [
+        {
+          "logicId": "ann-52a32532530f",
+          "relation": "supports",
+          "createdAt": "2026-12-30T07:08:03.9254498Z"
+        }
+      ]
+    },
+    {
+      "id": "snip-73c2cf5d8e1b",
+      "filePath": "internal/cli/cli_test.go",
+      "language": "go",
+      "startLine": 522,
+      "endLine": 524,
+      "codeText": "}\n\nfunc TestCLIReviewAPIRejectsInvalidStartupOptions(t *testing.T) {",
+      "codeHash": "32abd7fb2a31ab14f846e529fc8b61312cd64ebf7922a8ff6a773595a403b6b1",
+      "capturedAt": "2026-12-30T07:08:04.1162091Z",
+      "logics": [
+        {
+          "logicId": "ann-70e759dd6dcf",
+          "relation": "tests",
+          "createdAt": "2026-12-30T07:08:04.1162091Z"
+        }
+      ]
     }
   ]
 }

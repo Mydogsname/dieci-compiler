@@ -520,3 +520,18 @@ func TestCLIVerify(t *testing.T) {
 		t.Fatalf("invalid base unexpected: %d %q %q", code, out, errOut)
 	}
 }
+
+func TestCLIReviewAPIRejectsInvalidStartupOptions(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if code, _, errOut := run(t, "", "init"); code != 0 {
+		t.Fatalf("init failed: %s", errOut)
+	}
+	if code, _, errOut := run(t, "", "review", "api", "--addr", "0.0.0.0:4175"); code != 1 ||
+		!strings.Contains(errOut, "只能绑定本机回环地址") {
+		t.Fatalf("non-loopback API unexpected: %d %q", code, errOut)
+	}
+	if code, _, errOut := run(t, "", "review", "api", "--addr", "127.0.0.1:0", "--reviewer-name", " "); code != 1 ||
+		!strings.Contains(errOut, "--reviewer-name 不能为空") {
+		t.Fatalf("empty reviewer unexpected: %d %q", code, errOut)
+	}
+}
