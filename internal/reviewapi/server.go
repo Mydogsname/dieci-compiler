@@ -13,12 +13,15 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Mydogsname/dieci-compiler/internal/comments"
 	"github.com/Mydogsname/dieci-compiler/internal/reviews"
+	"github.com/Mydogsname/dieci-compiler/internal/upreviews"
 )
 
 const (
 	MaxBodyBytes = 8 << 20
 	ReviewPath   = ".dieci/reviews.json"
+	UpReviewPath = ".dieci/up-reviews.json"
 )
 
 type promptResponse struct {
@@ -34,12 +37,36 @@ type reviewResponse struct {
 	Error  string          `json:"error,omitempty"`
 }
 
+type commentInput struct {
+	LogicID string `json:"logicId"`
+	Text    string `json:"text"`
+}
+
+type commentResponse struct {
+	OK      bool                 `json:"ok"`
+	Comment *comments.Annotation `json:"comment,omitempty"`
+	Error   string               `json:"error,omitempty"`
+}
+
+type upReviewInput struct {
+	LogicID   string `json:"logicId"`
+	CommentID string `json:"commentId"`
+	Result    string `json:"result"`
+}
+
+type upReviewResponse struct {
+	OK     bool              `json:"ok"`
+	Review *upreviews.Review `json:"review,omitempty"`
+	Path   string            `json:"path,omitempty"`
+	Error  string            `json:"error,omitempty"`
+}
+
 type errorResponse struct {
 	OK    bool   `json:"ok"`
 	Error string `json:"error"`
 }
 
-// NewHandler 只开放评审输入和评审提交，不暴露代码写入、评审历史或源码读取。
+// NewHandler 只开放评审输入、注释写入、向下评审和向上评审，不暴露代码写入、评审历史或源码读取。
 func NewHandler(root, token, reviewerName string) (http.Handler, error) {
 	token = strings.TrimSpace(token)
 	reviewerName = strings.TrimSpace(reviewerName)
@@ -105,6 +132,68 @@ func NewHandler(root, token, reviewerName string) (http.Handler, error) {
 			return
 		}
 		writeJSON(w, http.StatusOK, reviewResponse{OK: true, Review: &review, Path: ReviewPath})
+	})
+
+	mux.HandleFunc("/api/comment", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w, http.MethodPost)
+			return
+		}
+		if !authorized(r, token) {
+			unauthorized(w)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+		var input commentInput
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&input); err != nil {
+			writeError(w, http.StatusBadRequest, "注释 JSON 无效："+err.Error())
+			return
+		}
+		var trailing any
+		if err := decoder.Decode(&trailing); err != io.EOF {
+			writeError(w, http.StatusBadRequest, "注释 JSON 后有多余内容")
+			return
+		}
+		comment, err := comments.Create(root, comments.CreateInput{LogicID: input.LogicID, Text: input.Text})
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, commentResponse{OK: true, Comment: &comment})
+	})
+
+	mux.HandleFunc("/api/review/up", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			methodNotAllowed(w, http.MethodPost)
+			return
+		}
+		if !authorized(r, token) {
+			unauthorized(w)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
+		var input upReviewInput
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&input); err != nil {
+			writeError(w, http.StatusBadRequest, "向上评审 JSON 无效："+err.Error())
+			return
+		}
+		var trailing any
+		if err := decoder.Decode(&trailing); err != io.EOF {
+			writeError(w, http.StatusBadRequest, "向上评审 JSON 后有多余内容")
+			return
+		}
+		review, err := upreviews.Create(root, upreviews.Input{
+			LogicID: input.LogicID, CommentID: input.CommentID, Result: input.Result,
+		}, reviewerName)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, upReviewResponse{OK: true, Review: &review, Path: UpReviewPath})
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

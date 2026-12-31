@@ -36,16 +36,18 @@ const rootUsage = `dieci 记录代码逻辑描述和真实代码片段。
   dieci review prompt --logic <代码逻辑ID>      # 输出 JSON 评审输入包
   dieci review add --from-json [--json]        # 从 stdin 读取一条评审 JSON
   dieci review list [--logic <代码逻辑ID>] [--json]
-  dieci review api [--addr 127.0.0.1:4175]     # 启动评审专用 API
+  dieci review api [--addr 127.0.0.1:4175]     # 启动评审与注释专用 API
   dieci verify --base <Git基线> [--config <配置路径>] [--json]   # 合并前检查
   dieci ui [--addr 127.0.0.1:4173]             # 启动只读本地查看界面
   dieci version
 
-当前版本只处理两层：
+当前版本处理三层：
+- 注释（comment）：由 AI 或调用方现场写入的业务注释，保存在 .dieci/comments.json。
 - 代码逻辑描述（kind=logic）：说清一段代码在什么条件下做什么、输入输出、副作用和边界。
 - 代码片段：保存工作区文件的实际行范围、代码原文、内容指纹和采集时间。
 
-代码逻辑描述保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json。
+代码逻辑描述保存在 .dieci/annotations.json，代码片段保存在 .dieci/snippets.json；
+向下评审保存在 .dieci/reviews.json，向上评审保存在 .dieci/up-reviews.json。
 record 读取工作区当前文件；不读取 Git commit，不修改代码。
 check 只检测漂移，不自动更新片段。其他内容写入仍走 CLI。
 语义评审由 AI 通过 review 命令读写；页面只读展示结果。
@@ -78,7 +80,7 @@ const reviewUsage = `用法：
 prompt 输出 JSON 评审输入包，只包含当前仍然新鲜的关联代码片段。
 add 从 stdin 读取评审 JSON，校验目标、哈希、证据行号后写入 .dieci/reviews.json。
 list 显示评审记录；内容或代码变化后的旧评审会标记为待复核。
-api 只启动评审输入和评审提交接口，供评审 AI 通过 HTTP 调用。
+api 只启动评审输入、写注释、向下评审和向上评审接口，供评审 AI 通过 HTTP 调用。
 `
 
 type addResult struct {
@@ -767,7 +769,9 @@ func runReviewAPI(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "评审 API：http://%s\n", listener.Addr().String())
 	fmt.Fprintln(stdout, "获取输入：GET /api/review/prompt?logic=<代码逻辑ID>")
 	fmt.Fprintln(stdout, "提交评审：POST /api/review")
-	fmt.Fprintf(stdout, "访问令牌：Bearer %s\n评审人：%s\n只开放这两个接口，按 Ctrl+C 退出。\n", token, reviewer)
+	fmt.Fprintln(stdout, "写入注释：POST /api/comment")
+	fmt.Fprintln(stdout, "向上评审：POST /api/review/up")
+	fmt.Fprintf(stdout, "访问令牌：Bearer %s\n评审人：%s\n只开放这四个接口，按 Ctrl+C 退出。\n", token, reviewer)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Fprintf(stderr, "dieci: 评审 API 服务失败：%v\n", err)

@@ -7,28 +7,31 @@
 ## 谁是用户
 
 - **AI 开发用户**通过 CLI 和 JSON 写代码逻辑、采集代码片段、修改描述、检查漂移、运行合并前检查。
-- **AI 评审用户**通过评审 API 只获取某条代码逻辑的评审输入并提交评审；也可以使用 `dieci review prompt` / `review add`，但隔离场景推荐给 API 地址和令牌。
+- **AI 评审用户**通过评审 API 获取某条代码逻辑的评审输入并提交评审；需要时也可以写注释和提交向上评审。也可以使用 `dieci review prompt` / `review add`，但隔离场景推荐给 API 地址和令牌。
 - **人用户**通过本地只读页面查看：代码逻辑、代码片段、漂移状态、语义评审和证据。页面不提供写入或审批操作。
 - 本文档是 AI 入口的约定，不是人类 README 的复制品。
 
 ## 当前能力
 
 ```text
+注释（按需现场写入）
+    ↕ 向上评审（注释 ↔ 代码逻辑描述）
 代码逻辑描述（kind=logic）
     ├── 代码片段（真实 codeText、路径、行号、SHA-256、采集时间）
     └── 语义评审（向下核对：描述 ↔ 当前代码片段）
 ```
 
+- 通过 `review api` 写注释（`POST /api/comment`）和提交向上评审（`POST /api/review/up`）；目前没有对应的 CLI 子命令。
 - `annotate add`：写代码逻辑描述。
 - `annotate update`：修改描述，保留 ID 和创建时间；旧评审随之失效。
 - `record`：采集当前工作区真实代码并关联代码逻辑。
 - `check`：检查已保存代码片段是否仍匹配当前文件。
 - `review prompt` / `review add` / `review list`：生成评审输入、提交评审、查看评审状态。
-- `review api`：启动只开放评审输入和评审提交的本地 HTTP API。
+- `review api`：启动只开放评审输入、写注释、向下评审和向上评审的本地 HTTP API。
 - `verify`：比较 Git 基线到当前 HEAD 的改动，执行合并前检查。
 - `ui`：人看的只读展示页。
 
-当前**没有**实现：业务注释和向上语义核对、自动调用模型、删除接口、网页写入、Git hook、用户账号和角色系统。
+当前**没有**实现：注释之上的业务层级、向上评审接入 `verify`/UI 门禁、自动调用模型、删除接口、网页写入、Git hook、用户账号和角色系统。
 
 ## 先读：硬规则
 
@@ -46,7 +49,7 @@
 12. **不要声称未实现的能力。**
 13. **不要绕过 GitHub 合并限制。** 修改通过 Pull Request 提交，等待 `dieci merge check` 成功后再合并；不要直接推送或强制推送 `master`。
 14. **评审 AI 的边界是评审 API 或 `review prompt`。** 不要把完整源码目录和已有评审交给评审 AI；评审 API 令牌只交给负责评审的 AI。
-15. **评审 API 只读评审输入、写评审记录。** 不要把它当成代码写入接口；它没有代码逻辑、代码片段或历史评审接口。
+15. **评审 API 只读评审输入、写注释和评审记录。** 不要把它当成代码或代码逻辑写入接口；它没有代码逻辑、代码片段或历史评审接口。
 
 ## 标准流程
 
@@ -59,6 +62,8 @@
 5. 用 `review prompt` 生成评审输入，或启动评审 API，把 API 地址、令牌和代码逻辑 ID 交给独立评审 AI；开发 AI 不提交评审。
 6. 用 `verify --base <基线> --json` 做合并前检查。
 7. 通过 Pull Request 提交，等待 `dieci merge check` 成功；不要直接推送到 `master`。
+
+注释和向上评审是可选的：需要时由评审 AI 或调用方通过评审 API 的 `/api/comment` 和 `/api/review/up` 现场写入；它们目前不参与 `verify`，dieci 也不强制任何 AI 调用或适配。
 
 ### 只改描述
 
@@ -305,7 +310,7 @@ dieci review api --addr 127.0.0.1:4175 --reviewer-name external-reviewer
 
 省略 `--addr` 时默认 `127.0.0.1:4175`。启动输出里会包含访问令牌。`--token <令牌>` 可以固定本次运行的令牌；不提供时每次启动都会生成随机令牌。API 只绑定本机回环地址，不支持直接监听公网地址。
 
-接口只有两个，都需要：
+接口有四个，都需要：
 
 ```text
 Authorization: Bearer <token>
@@ -355,11 +360,64 @@ Content-Type: application/json
 }
 ```
 
+3. 写注释：
+
+```text
+POST /api/comment
+Content-Type: application/json
+```
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"logicId":"ann-...","text":"..."}' \
+  http://127.0.0.1:4175/api/comment
+```
+
+请求体只有 `logicId` 和 `text`；`logicId` 必须是存在、`kind=logic` 且 active 的代码逻辑，`text` 允许为空，最多 20000 个 Unicode 字符。成功返回：
+
+```json
+{
+  "ok": true,
+  "comment": { "id": "cmt-...", "logicId": "ann-...", "text": "...", "createdAt": "...", "updatedAt": "..." }
+}
+```
+
+4. 提交向上评审：
+
+```text
+POST /api/review/up
+Content-Type: application/json
+```
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  --data-binary '{"logicId":"ann-...","commentId":"cmt-...","result":"consistent"}' \
+  http://127.0.0.1:4175/api/review/up
+```
+
+请求体只有 `logicId`、`commentId`、`result`。`commentId` 必须存在且属于该 `logicId`；`result` 只能是 `consistent`、`partial`、`contradictory`、`insufficient`。`logicHash`/`commentHash` 由服务端计算，`reviewer` 固定为启动时指定的 AI 名称（请求里带 `reviewer` 会按未知字段拒绝）。成功返回：
+
+```json
+{
+  "ok": true,
+  "review": { "id": "urev-...", "direction": "up", "...": "..." },
+  "path": ".dieci/up-reviews.json"
+}
+```
+
+注释可以由 AI 或调用方现场写入；向上评审只核对“注释 ↔ 代码逻辑描述”，向下评审核对“代码逻辑描述 ↔ 代码”。只有两种评审都通过，三层才一致。向上评审目前不参与 `verify`/UI 门禁，dieci 不强制任何 AI 行为；需要时自行调用和适配。
+
 接口边界：
 
-- 只提供“取某条代码逻辑的当前评审输入”和“提交评审”；
+- 只提供“取某条代码逻辑的当前评审输入”“提交向下评审”“写注释”和“提交向上评审”；
 - 不提供评审历史、评审列表、整文件源码读取、代码逻辑或代码片段写入、Git 操作；
-- 数据仍写入当前项目的 `.dieci/reviews.json`；不需要数据库；
+- 注释写入 `.dieci/comments.json`，向下评审写入 `.dieci/reviews.json`，向上评审写入 `.dieci/up-reviews.json`；不需要数据库；
+- 注释和评审记录都只能追加，没有更新或删除接口；
+- 向上评审目前不参与 `verify` 或只读页面门禁；dieci 不强制调用，需要时由评审 AI 或调用方自行调用和适配；
 - 令牌是本次服务的调用凭据，不是用户账号或持久身份；不要写进仓库、日志或提交信息；
 - 令牌和 API 只能限制从接口访问的范围。若评审 AI 仍然拥有项目目录访问权限，它仍然可以直接读文件。真正的隔离要把评审 AI 放在只能访问 API 的环境中。
 - API 不改变历史评审，也不强制所有评审都通过 API；命令行 `review add` 仍然存在。要把 API 当作唯一评审入口，需要运行环境只把 API 地址和令牌交给评审 AI，不把项目目录和 CLI 权限交给它。
@@ -404,6 +462,14 @@ dieci verify --base github/master --json
 
 ## 数据文件
 
+### `.dieci/comments.json`
+
+- `schemaVersion` 当前为 `1`；
+- 字段：`id`、`logicId`、`text`、`createdAt`、`updatedAt`；
+- `logicId` 必须指向已存在且 `kind=logic` 的代码逻辑；
+- `text` 允许空字符串，最多 20000 个 Unicode 字符；
+- 内容哈希：`sha256("comment-v1\0" + id + "\0" + text)`。
+
 ### `.dieci/annotations.json`
 
 - `schemaVersion` 当前为 `3`；
@@ -424,6 +490,14 @@ dieci verify --base github/master --json
 - 保存不可变评审，包括 `logicId`、`logicHash`、`targets`、`reviewer`、`claims`、`missingBehaviors`、`verdict`、`createdAt`；
 - 证据带 `snippetId`、源文件绝对行范围以及与代码原文一致的 `quote`；
 - 旧评审靠内容哈希和当前目标重新判断失效，不删除历史。
+
+### `.dieci/up-reviews.json`
+
+- `schemaVersion` 当前为 `1`，与 `.dieci/reviews.json` 分开存储；
+- 字段：`id`、`direction`（固定为 `up`）、`logicId`、`logicHash`、`commentId`、`commentHash`、`result`、`reviewer`、`createdAt`；
+- `result` 只能是 `consistent`、`partial`、`contradictory`、`insufficient`；
+- `reviewer` 固定为 `{type:"ai", name:...}`；不保存 claims 或证据；
+- 写入前校验代码逻辑和注释引用；`logicHash` 复用代码逻辑内容哈希，`commentHash` 使用注释内容哈希。
 
 ### `.dieci/verify.json`
 
@@ -460,11 +534,12 @@ dieci verify --base github/master --json
 - 非零退出码必须读取错误并报告。
 - 工具错误不要通过重建 JSON 或忽略校验来掩盖。
 - 完成操作后至少报告：逻辑 ID、片段 ID、文件路径、行范围、关系、评审 ID 和结论、检查是否通过及剩余违规。
-- 没有做的检查要明确说没做，例如“业务语义尚未恢复，未做向上核对”。
+- 没有做的检查要明确说没做，例如“本次未写注释或未做向上评审，未核对注释 ↔ 代码语义”。
 
 ## 当前没有做
 
-- 业务注释、业务层级和向上语义核对；
+- 注释之上的业务层级；
+- 向上评审接入 `verify` 或只读页面门禁（API 已存在，但尚未集成）；
 - 自动调用模型进行评审；
 - 用户账号、角色系统、持久身份认证和远程评审 API 暴露；
 - 页面上的编辑、采集、评审提交或审批；
