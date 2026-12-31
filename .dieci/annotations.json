@@ -247,20 +247,20 @@
     {
       "id": "ann-7f7af03674e0",
       "kind": "logic",
-      "title": "只读接口返回代码逻辑、片段、漂移和评审",
-      "statement": "只读接口读取代码逻辑、代码片段、漂移检查结果和语义评审状态，只支持 GET，数据每次从本地文件读取，并返回生成时间；出错时返回可读错误。",
+      "title": "只读接口返回代码逻辑、片段、评审和业务注释字符占比",
+      "statement": "只读接口读取代码逻辑、代码片段、漂移检查结果、语义评审状态和业务注释，并按当前工作区实时计算每条注释的实现字符统计和全库源码非空白字符总数；只支持 GET，数据每次从本地文件读取并返回生成时间，出错时返回可读错误；注释文件不存在时注释按空列表返回。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:14.6158236Z",
-      "updatedAt": "2026-12-30T02:27:14.6158236Z"
+      "updatedAt": "2026-12-31T06:04:19.5434552Z"
     },
     {
       "id": "ann-25ddf88a3ab3",
       "kind": "logic",
       "title": "页面布局、列表、搜索和详情展示漂移与评审",
-      "statement": "页面只读展示，顶部说明 AI 用户通过 CLI 写入；样式用不同颜色标记正常、警告和错误状态。列表按文件位置排序代码逻辑，显示逻辑、片段数量、评审状态和过期提示；详情展示描述、片段漂移状态、真实代码、断言证据和待复核原因；搜索能匹配逻辑、路径和代码。",
+      "statement": "页面只读展示，顶部说明 AI 用户通过 CLI 或评审 API 写入；样式用不同颜色标记正常、警告和错误状态。列表按文件位置排序代码逻辑，显示逻辑、片段数量、评审状态和过期提示；详情展示描述、片段漂移状态、真实代码、断言证据和待复核原因；搜索能匹配逻辑、路径和代码。顶部统计显示代码逻辑、代码片段、业务注释、过期片段、评审和待复核数量。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:14.8179768Z",
-      "updatedAt": "2026-12-30T02:30:54.2205377Z"
+      "updatedAt": "2026-12-31T06:04:20.5244707Z"
     },
     {
       "id": "ann-d872ff6c522c",
@@ -293,10 +293,10 @@
       "id": "ann-d27f127552cc",
       "kind": "logic",
       "title": "测试命令行和只读界面",
-      "statement": "测试命令行初始化、增改查、record、check、review、verify，以及只读接口、漂移和评审状态输出。",
+      "statement": "测试命令行初始化、增改查、record、check、review、verify，以及只读接口、漂移和评审状态输出；还测试业务注释实现字符占比的非空白字符计数、全库分母与 verify 排除、重叠去重、公共/独占统计、过期片段过滤、无注释文件空列表，以及接口输出与去除公共开关的只读展示。",
       "status": "active",
       "createdAt": "2026-12-30T02:27:15.7676941Z",
-      "updatedAt": "2026-12-30T02:27:15.7676941Z"
+      "updatedAt": "2026-12-31T06:04:21.3762523Z"
     },
     {
       "id": "ann-b2f63be24c1a",
@@ -310,20 +310,119 @@
     {
       "id": "ann-52a32532530f",
       "kind": "logic",
-      "title": "提供评审专用 HTTP API",
-      "statement": "评审 API 只提供两个 HTTP 接口：GET /api/review/prompt?logic=\u003cID\u003e 返回该代码逻辑当前新鲜的评审输入；POST /api/review 接收评审 JSON，校验后追加评审记录。接口必须携带 Bearer 令牌，响应不缓存；空令牌、非法 JSON、尾随内容、超大请求体、错误方法和未知路径会被拒绝。评审人由启动参数确定，请求中的 reviewer 会被覆盖；启动参数指定评审人名称，并可生成或使用给定令牌，且只允许监听本机回环地址。API 不开放评审历史、整文件源码、代码逻辑或代码片段写入、Git 操作。",
+      "title": "提供评审与注释专用 HTTP API",
+      "statement": "评审 API 提供四个 HTTP 接口：GET /api/review/prompt?logic=\u003cID\u003e 返回该代码逻辑当前新鲜的评审输入；POST /api/review 接收向下评审 JSON，校验后追加评审记录；POST /api/comment 接收仅含 logicId 和 text 的 JSON，为存在、kind=logic 且 active 的代码逻辑创建注释并写入 .dieci/comments.json，text 允许空字符串且最多 20000 个 Unicode 字符；POST /api/review/up 接收仅含 logicId、commentId、result 的 JSON，校验注释存在且属于该代码逻辑，result 只能是 consistent、partial、contradictory、insufficient，计算 logicHash 和 commentHash 后把向上评审追加到 .dieci/up-reviews.json，评审人固定为服务端 --reviewer-name 指定的 AI。所有接口必须携带 Bearer 令牌，响应不缓存；空令牌、非法 JSON、尾随内容、未知字段、超大请求体、错误方法和未知路径会被拒绝。向下评审的 reviewer 会被服务端覆盖；启动参数指定评审人名称，并可生成或使用给定令牌，且只允许监听本机回环地址。API 不开放评审历史、整文件源码、代码逻辑或代码片段写入、Git 操作；注释和评审记录只能追加。",
       "status": "active",
       "createdAt": "2026-12-30T07:07:03.8575798Z",
-      "updatedAt": "2026-12-30T07:07:03.8575798Z"
+      "updatedAt": "2026-12-31T03:19:21.8084717Z"
     },
     {
       "id": "ann-70e759dd6dcf",
       "kind": "logic",
-      "title": "测试评审 API 和启动命令",
-      "statement": "测试评审 API 只暴露获取输入和提交评审两个接口，拒绝缺失或错误令牌、未知路径、错误方法、非法 JSON、尾随内容和超过大小限制的请求体；提交时评审人由服务端设置并覆盖请求值。测试还覆盖回环监听地址校验、令牌生成，以及 review api 命令拒绝非回环地址和空评审人名称。",
+      "title": "测试评审与注释 API 和启动命令",
+      "statement": "测试评审 API 只暴露获取输入、提交向下评审、写注释和提交向上评审四个接口，拒绝缺失或错误令牌、未知路径、错误方法、非法 JSON、尾随内容、未知字段和超过大小限制的请求体；提交时评审人由服务端设置并覆盖请求值。测试覆盖注释创建（含空文本、超长文本和非 active 逻辑）、注释属于其他逻辑时拒绝、非法 result、向上评审成功响应和持久化、新接口不污染 .dieci/reviews.json、既有 prompt 仍可用，以及注释与向上评审两个存储库的模型校验、哈希绑定和存储隔离。测试还覆盖回环监听地址校验、令牌生成，以及 review api 命令拒绝非回环地址和空评审人名称。",
       "status": "active",
       "createdAt": "2026-12-30T07:07:16.4151206Z",
-      "updatedAt": "2026-12-30T07:07:16.4151206Z"
+      "updatedAt": "2026-12-31T03:19:21.8648362Z"
+    },
+    {
+      "id": "ann-7b3c3b0b79ac",
+      "kind": "logic",
+      "title": "定义注释记录、内容哈希与引用校验",
+      "statement": "注释记录包含 id、logicId、text、createdAt、updatedAt；注释库文件为 .dieci/comments.json，schemaVersion 为 1，comments 必须是非 null 数组。注释 id 必须非空且唯一，logicId 必须非空并指向已存在的 kind=logic 代码逻辑，text 允许空字符串且最多 20000 个 Unicode 字符，时间字段必须能按 RFC3339Nano 解析。ContentHash 用 SHA-256 计算 comment-v1、注释 id 和 text；validateText 检查文本长度，validateDocument 逐条校验注释记录与代码逻辑引用。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:21.9327022Z",
+      "updatedAt": "2026-12-31T03:19:21.9327022Z"
+    },
+    {
+      "id": "ann-c8291130f890",
+      "kind": "logic",
+      "title": "读取、校验和加载注释库",
+      "statement": "readDocument 使用 DisallowUnknownFields 解析注释库、拒绝尾随内容，并按代码逻辑库校验全部注释引用；loadLogics 从代码逻辑库建立 id 映射，代码逻辑库未初始化时报错。Init 在锁内创建空的 schemaVersion=1 注释库，已存在时只校验不覆盖；Load 在文件不存在时返回空库，否则读取并校验，按创建时间与 id 排序；List 返回全部注释；sortForOutput 和 filepathAbs 提供排序与工作目录校验；marshalDocument 以缩进 JSON 加换行写出并排序。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:21.9977537Z",
+      "updatedAt": "2026-12-31T03:19:21.9977537Z"
+    },
+    {
+      "id": "ann-748af2c29440",
+      "kind": "logic",
+      "title": "创建注释时校验 active 逻辑并加锁写入",
+      "statement": "Create 校验 logicId 非空，并调用 validateText 按 Unicode 字符计数检查 text 不超过 MaxTextLength=20000，然后持 comments.lock 重新读取代码逻辑库：logicId 必须指向存在、kind=logic 且 active 的代码逻辑。随后读取或创建注释库，生成 cmt- 加 12 位十六进制随机 id，记录创建与更新时间，校验后写临时文件、fsync 并原子重命名，写回后再次解析确认记录落盘。writeAtomic 使用临时文件与原子替换；withLock 使用独占锁文件和 5 秒超时，锁文件修改时间超过 2 分钟时删除陈旧锁并重试；newID 基于已有 id 集合重试，最多 32 次，避免注释 id 重复。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.0552342Z",
+      "updatedAt": "2026-12-31T03:32:15.624166Z"
+    },
+    {
+      "id": "ann-f79b55ba4c68",
+      "kind": "logic",
+      "title": "测试注释库、内容哈希和并发写入",
+      "statement": "测试验证注释内容哈希对 id 和 text 的绑定，创建与加载注释、空文本、创建时间与更新时间；拒绝空 logicId、不存在的代码逻辑、非 active 逻辑和超过 20000 字符的文本。Load 拒绝版本不符、comments 为 null、重复 id、缺失代码逻辑引用、超长文本、非法时间和未知字段；测试还覆盖缺失文件返回空库、Init 不覆盖已有注释以及 8 路并发创建不丢失或重复 id。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.1182845Z",
+      "updatedAt": "2026-12-31T03:19:22.1182845Z"
+    },
+    {
+      "id": "ann-63c7419f1da0",
+      "kind": "logic",
+      "title": "定义并校验向上评审记录",
+      "statement": "向上评审记录包含 id、direction、logicId、logicHash、commentId、commentHash、result、reviewer、createdAt；库文件为 .dieci/up-reviews.json，schemaVersion 为 1，reviews 必须是非 null 数组。direction 固定为 up，logicHash 和 commentHash 必须是 64 位 SHA-256；result 只能是 reviews 包定义的 consistent、partial、contradictory、insufficient，reviewer.type 固定为 reviews.ReviewerAI 的字面值 ai 且 name 非空、最多 200 字符；createdAt 必须是 RFC3339Nano。validateDocument 检查版本、数组、id 唯一性和每条记录结构，要求每条记录的 id、logicId、commentId 非空，isSHA256 校验哈希格式。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.1772204Z",
+      "updatedAt": "2026-12-31T03:32:15.682705Z"
+    },
+    {
+      "id": "ann-2253a55c5c89",
+      "kind": "logic",
+      "title": "读取、校验和加载向上评审库",
+      "statement": "readDocument 使用 DisallowUnknownFields 解析向上评审库、拒绝尾随内容，并按模型校验每条记录后排序；Init 在锁内创建空的 schemaVersion=1 向上评审库，已存在时只校验不覆盖；Load 在文件不存在时返回空库，否则读取并校验；List 返回全部记录；sortForOutput 按创建时间与 id 排序，filepathAbs 解析并确认工作目录存在。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.2372608Z",
+      "updatedAt": "2026-12-31T03:19:22.2372608Z"
+    },
+    {
+      "id": "ann-c4fea59fe11e",
+      "kind": "logic",
+      "title": "提交向上评审时校验引用、绑定哈希并加锁写入",
+      "statement": "Create 校验 logicId、commentId、result 和评审人名称，读取代码逻辑库并要求代码逻辑存在、kind=logic 且 active；读取注释库并要求 commentId 存在且其 logicId 等于请求的 logicId。它用 reviews.LogicHash 计算 logicHash、用 comments.ContentHash 计算 commentHash，将记录追加到 .dieci/up-reviews.json，初始化 schemaVersion=1 的 reviews 数组；记录写入 Direction=DirectionUp、保存校验后的 result、评审人固定为 reviews.ReviewerAI 的 {type: ai, name: 服务端名称}，并把 CreatedAt 设为当前 UTC 的 RFC3339Nano 时间。写入持 up-reviews.lock，使用临时文件、fsync 和原子重命名，写后重新解析确认记录落盘；withLock 最多等待 5 秒，锁文件修改时间超过 2 分钟时删除陈旧锁并重试；newID 生成 urev- 加 12 位十六进制随机 id，并基于已有 id 集合重试，最多 32 次。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.295131Z",
+      "updatedAt": "2026-12-31T03:32:15.7479942Z"
+    },
+    {
+      "id": "ann-7e2db657e2a5",
+      "kind": "logic",
+      "title": "测试向上评审库、哈希绑定和存储隔离",
+      "statement": "测试覆盖四种 result 的向上评审创建，约定 id、direction、logicHash、commentHash、reviewer 和 createdAt 的取值，并校验创建后 Load/List 与磁盘文件中 schemaVersion、reviews 非 null、记录数、id 唯一性和记录引用字段；Create 拒绝空或缺失的 logicId、commentId、result（含未知取值 maybe 和大写 CONSISTENT）、注释不属于该代码逻辑、非 active 逻辑、空或超长评审人名称。测试验证向上评审写入不会创建 .dieci/reviews.json，已存在的 .dieci/reviews.json 内容也保持不变，且不改动注释；Load 拒绝版本不符、reviews 为 null、重复 id、非法 direction、哈希、result、reviewer、时间、空 logicId/commentId 和未知字段；并覆盖注释内容变化后 commentHash 仍绑定写入时版本、缺失文件返回空库及 Init 幂等。",
+      "status": "active",
+      "createdAt": "2026-12-31T03:19:22.3522258Z",
+      "updatedAt": "2026-12-31T03:32:15.8210787Z"
+    },
+    {
+      "id": "ann-0976460ee143",
+      "kind": "logic",
+      "title": "统计工作区源码的非空白字符作为占比分母",
+      "statement": "遍历工作区根目录下的普通文本文件，跳过 .git、含 NUL 或非法 UTF-8 的文件，并按 .dieci/verify.json 的 exclude（文件缺失时用 verify 默认配置）排除后，按 Unicode rune 统计非空白字符总数；不依赖 Git，分母每次实时计算且不随选中的业务注释变化。",
+      "status": "active",
+      "createdAt": "2026-12-31T06:04:26.9449539Z",
+      "updatedAt": "2026-12-31T06:04:26.9449539Z"
+    },
+    {
+      "id": "ann-938643ac3358",
+      "kind": "logic",
+      "title": "计算业务注释的覆盖、公共和独占字符占比",
+      "statement": "对每条业务注释，只取其 logicId 对应的当前 fresh 且 relation=implements 的关联片段，在当前文件对应行范围内按文件、行和字符位置并集去重统计非空白 Unicode 字符；同一字符被多条业务注释覆盖时计为公共字符（按注释覆盖集合，不按代码逻辑数量），包含公共为全部覆盖字符，去除公共为仅被该注释覆盖的字符，公共为两者之差；百分比以全库源码非空白字符总数为分母，每次请求实时计算且不保存。",
+      "status": "active",
+      "createdAt": "2026-12-31T06:04:27.8352276Z",
+      "updatedAt": "2026-12-31T06:04:27.8352276Z"
+    },
+    {
+      "id": "ann-79a211964526",
+      "kind": "logic",
+      "title": "只读页面展示业务注释和去除公共代码开关",
+      "statement": "只读页面新增业务注释视图：列表可搜索并按包含公共口径显示每条注释的占比，详情展示注释全文、关联代码逻辑和包含公共、去除公共、公共字符统计；去除公共代码开关默认关闭，只切换当前选中注释的统计口径，其他注释不变；没有注释文件时显示空态。",
+      "status": "active",
+      "createdAt": "2026-12-31T06:04:28.687226Z",
+      "updatedAt": "2026-12-31T06:04:28.687226Z"
     }
   ]
 }

@@ -394,6 +394,41 @@
     }
     .graph-legend { color: var(--muted); font-size: 11px; margin-top: 8px; }
     #graph-detail { margin-top: 18px; }
+    .comment-excerpt {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-weight: 500;
+    }
+    .comment-text { white-space: pre-wrap; }
+    .comment-empty-text { color: var(--muted); font-style: italic; }
+    .stat-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .stat-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    .stat-card-label { color: var(--muted); font-size: 12px; }
+    .stat-card-value { font-size: 20px; font-weight: 650; line-height: 1.35; margin-top: 2px; }
+    .stat-card-sub { color: var(--muted); font-size: 12px; font-weight: 400; }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 0;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .toggle input { accent-color: var(--accent); }
+    .stat-help { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
     @media (max-width: 760px) {
       .layout { grid-template-columns: 1fr; height: auto; }
       aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 46vh; }
@@ -405,12 +440,13 @@
 <header>
   <div>
     <h1>dieci 代码逻辑</h1>
-    <div class="sub">只读展示 · AI 用户通过 dieci CLI 写入；页面显示代码逻辑、代码片段、漂移和评审结果</div>
+    <div class="sub">只读展示 · AI 用户通过 dieci CLI 或评审 API 写入；页面显示代码逻辑、代码片段、业务注释、漂移、评审和实现字符占比</div>
   </div>
   <div class="header-right">
     <div class="view-tabs" id="viewTabs">
       <button type="button" data-view="detail" class="active">代码逻辑</button>
       <button type="button" data-view="graph">关系图</button>
+      <button type="button" data-view="comments">业务注释</button>
     </div>
     <div class="stats" id="stats"></div>
   </div>
@@ -451,7 +487,10 @@ const CLAIM_STATUS = {
   contradicted: { label: '与代码矛盾', className: 'bad' },
   insufficient: { label: '证据不足', className: 'warn' }
 };
-const state = { data: null, selected: null, query: '', view: 'detail', graphSnippet: null };
+const state = {
+  data: null, selected: null, selectedComment: null, removeCommon: false,
+  query: '', view: 'detail', graphSnippet: null
+};
 const el = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -460,6 +499,7 @@ const fmtTime = value => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('zh-CN');
 };
+const fmtPercent = value => `${(Number(value) || 0).toFixed(1)}%`;
 
 function linksByLogic() {
   const map = new Map();
@@ -523,6 +563,156 @@ function latestReviews() {
   const map = new Map();
   for (const [logicId, list] of reviewsByLogic()) map.set(logicId, list[list.length - 1]);
   return map;
+}
+
+function statsByComment() {
+  return new Map((state.data.commentStats || []).map(stat => [stat.commentId, stat]));
+}
+
+function logicById() {
+  return new Map((state.data.logics || []).map(item => [item.id, item]));
+}
+
+function filteredComments() {
+  const all = state.data.comments || [];
+  const query = state.query.trim().toLowerCase();
+  if (!query) return new Set(all.map(item => item.id));
+  const logics = logicById();
+  const checks = checksBySnippet();
+  const codeByLogic = new Map();
+  for (const snippet of state.data.snippets || []) {
+    if ((checks.get(snippet.id)?.status || 'fresh') !== 'fresh') continue;
+    for (const link of snippet.logics || []) {
+      if (link.relation !== 'implements') continue;
+      if (!codeByLogic.has(link.logicId)) codeByLogic.set(link.logicId, []);
+      codeByLogic.get(link.logicId).push(`${snippet.filePath}\n${snippet.codeText}`);
+    }
+  }
+  const matches = new Set();
+  for (const comment of all) {
+    const logic = logics.get(comment.logicId);
+    const text = [comment.id, comment.logicId, comment.text, '业务注释',
+      logic ? logic.title : '', logic ? logic.statement : '',
+      ...(codeByLogic.get(comment.logicId) || [])].join('\n').toLowerCase();
+    if (text.includes(query)) matches.add(comment.id);
+  }
+  return matches;
+}
+
+function renderCommentList() {
+  const all = state.data.comments || [];
+  const stats = statsByComment();
+  const visible = filteredComments();
+  const ordered = all.filter(item => visible.has(item.id));
+  if (!visible.size) {
+    state.selectedComment = null;
+  } else if (!state.selectedComment || !visible.has(state.selectedComment)) {
+    state.selectedComment = ordered[0]?.id || null;
+    state.removeCommon = false;
+  }
+  if (!all.length) {
+    el('logicList').innerHTML = `<div class="empty" style="padding:24px 14px;color:var(--muted)">
+      还没有业务注释。评审 AI 或调用方可以通过 <span class="mono">POST /api/comment</span> 按需写入。
+    </div>`;
+  } else if (!ordered.length) {
+    el('logicList').innerHTML = '<div class="empty" style="padding:24px 14px;color:var(--muted)">没有匹配的业务注释。</div>';
+  } else {
+    el('logicList').innerHTML = ordered.map(comment => {
+      const stat = stats.get(comment.id);
+      const logic = logicById().get(comment.logicId);
+      const selected = comment.id === state.selectedComment ? ' selected' : '';
+      return `<button type="button" class="logic-row comment-row${selected}" data-comment-id="${esc(comment.id)}">
+        <span class="logic-title comment-excerpt">${esc(comment.text || '（空注释）')}</span>
+        <span class="logic-meta">
+          <span class="mono">${esc(comment.id)}</span>
+          <span>${esc(logic ? logic.title : comment.logicId)}</span>
+          <span class="tag">包含公共 ${esc(fmtPercent(stat?.includedPercent || 0))}</span>
+        </span>
+      </button>`;
+    }).join('');
+  }
+  renderCommentDetail();
+}
+
+function renderCommentDetail() {
+  const all = state.data.comments || [];
+  const current = all.find(item => item.id === state.selectedComment);
+  if (!current) {
+    el('detail').innerHTML = all.length
+      ? `<div class="empty"><h2>请选择一条业务注释</h2><p>从左侧列表选择要查看的业务注释。</p></div>`
+      : `<div class="empty">
+          <h2>还没有业务注释</h2>
+          <p>业务注释保存在 <span class="mono">.dieci/comments.json</span>，由评审 AI 或调用方通过 <span class="mono">POST /api/comment</span> 按需写入。</p>
+          <p>没有注释文件时按空列表展示；这个页面只读，不提供写入或审批。</p>
+        </div>`;
+    return;
+  }
+  const stat = statsByComment().get(current.id) || {};
+  const includedChars = stat.includedChars || 0;
+  const exclusiveChars = stat.exclusiveChars || 0;
+  const commonChars = stat.commonChars || 0;
+  const includedPercent = stat.includedPercent || 0;
+  const exclusivePercent = stat.exclusivePercent || 0;
+  const codeCharTotal = state.data.codeCharTotal || 0;
+  const exclusive = Boolean(state.removeCommon);
+  const activeIncluded = exclusive ? '' : ' active';
+  const activeExclusive = exclusive ? ' active' : '';
+  const currentStats = exclusive
+    ? `${exclusiveChars} 字符 · ${fmtPercent(exclusivePercent)}`
+    : `${includedChars} 字符 · ${fmtPercent(includedPercent)}`;
+  const logic = logicById().get(current.logicId);
+  const logicHTML = logic
+    ? `<button type="button" class="chip" data-comment-logic="${esc(logic.id)}">${esc(logic.title)}</button>`
+    : '<span class="tag warn">关联的代码逻辑不存在</span>';
+  const logicStatement = logic
+    ? `<p class="stat-help">${esc(logic.statement)}</p>`
+    : '';
+  el('detail').innerHTML = `
+    <div class="detail-header">
+      <span class="kind">业务注释</span>
+      <h2>${esc(logic ? logic.title : '业务注释')}</h2>
+    </div>
+    <div class="meta">
+      <span>注释 ID <span class="mono">${esc(current.id)}</span></span>
+      <span>代码逻辑 <span class="mono">${esc(current.logicId)}</span></span>
+      <span>创建 ${esc(fmtTime(current.createdAt))}</span>
+      <span>更新 ${esc(fmtTime(current.updatedAt))}</span>
+    </div>
+    <div class="body comment-text">${current.text ? esc(current.text) : '<span class="comment-empty-text">（空注释）</span>'}</div>
+    <div class="section">
+      <h3>关联代码逻辑</h3>
+      <div>${logicHTML}</div>
+      ${logicStatement}
+    </div>
+    <div class="section">
+      <h3>实现字符占比</h3>
+      <div class="stat-cards">
+        <div class="stat-card${activeIncluded}">
+          <div class="stat-card-label">包含公共${exclusive ? '' : ' · 当前口径'}</div>
+          <div class="stat-card-value">${includedChars} <span class="stat-card-sub">字符</span></div>
+          <div class="stat-card-sub">占全库源码 ${esc(fmtPercent(includedPercent))}</div>
+        </div>
+        <div class="stat-card${activeExclusive}">
+          <div class="stat-card-label">去除公共${exclusive ? ' · 当前口径' : ''}</div>
+          <div class="stat-card-value">${exclusiveChars} <span class="stat-card-sub">字符</span></div>
+          <div class="stat-card-sub">占全库源码 ${esc(fmtPercent(exclusivePercent))}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">公共字符</div>
+          <div class="stat-card-value">${commonChars} <span class="stat-card-sub">字符</span></div>
+          <div class="stat-card-sub">包含公共 − 去除公共</div>
+        </div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="removeCommon"${exclusive ? ' checked' : ''}>
+        去除公共代码（只统计仅由当前注释覆盖的字符）
+      </label>
+      <p class="stat-help">当前口径：<strong>${exclusive ? '去除公共' : '包含公共'}</strong>，${currentStats}。开关只影响当前选中的业务注释，其他注释仍按包含公共展示。</p>
+      <p class="stat-help">字符只来自当前 fresh 且关系为 implements 的关联代码片段，按文件、行和字符位置并集去重，只计非空白 Unicode 字符（中文按字）。分母为工作区源码文本文件的非空白 Unicode 字符总数 ${codeCharTotal}（跳过 .git，套用 .dieci/verify.json 的 exclude），不随注释或开关变化。</p>
+      <p class="stat-help">公共字符是被多条业务注释（按注释覆盖集合，不按代码逻辑数）同时覆盖的字符；去除公共 = 只被当前注释覆盖。占比在每次刷新时实时计算，不写入 .dieci。</p>
+    </div>
+    <div class="readonly">只读界面：业务注释和占比只在这里展示，不提供写入、评审或审批。AI 侧的注释和向上评审仍通过评审 API 写入。</div>
+  `;
 }
 
 function reviewTag(review) {
@@ -635,6 +825,7 @@ function renderStats() {
   el('stats').innerHTML = [
     `<span class="stat">代码逻辑 <b>${total}</b></span>`,
     `<span class="stat">代码片段 <b>${state.data.snippets.length}</b></span>`,
+    `<span class="stat">业务注释 <b>${(state.data.comments || []).length}</b></span>`,
     `<span class="stat">片段过期 <b>${staleSnippets}</b></span>`,
     `<span class="stat">已评审 <b>${reviewed}</b></span>`,
     `<span class="stat">待复核 <b>${staleReviews}</b></span>`,
@@ -912,23 +1103,32 @@ function renderGraph() {
 }
 
 function setView(view, syncHash = true) {
+  const changed = state.view !== view;
   state.view = view;
   el('layout').classList.toggle('graph', view === 'graph');
   for (const button of document.querySelectorAll('#viewTabs [data-view]')) {
     button.classList.toggle('active', button.dataset.view === view);
   }
-  if (view === 'graph') {
+  if (changed) {
     state.query = '';
     el('search').value = '';
+  }
+  if (view === 'graph') {
+    el('search').placeholder = '搜索代码逻辑、代码原文、文件路径……';
     state.graphSnippet = null;
     renderGraph();
+  } else if (view === 'comments') {
+    state.graphSnippet = null;
+    el('search').placeholder = '搜索业务注释、代码逻辑、代码原文……';
+    renderCommentList();
   } else {
     state.graphSnippet = null;
+    el('search').placeholder = '搜索代码逻辑、代码原文、文件路径……';
     renderList();
   }
   if (syncHash) {
     const url = new URL(window.location.href);
-    url.hash = view === 'graph' ? 'graph' : '';
+    url.hash = view === 'graph' ? 'graph' : view === 'comments' ? 'comments' : '';
     window.history.replaceState(null, '', url);
   }
 }
@@ -942,9 +1142,14 @@ async function boot() {
       logics: body.annotations || [],
       snippets: body.snippets || [],
       reviews: body.reviews || [],
-      checks: body.checks || []
+      checks: body.checks || [],
+      comments: body.comments || [],
+      commentStats: body.commentStats || [],
+      codeCharTotal: body.codeCharTotal || 0
     };
-    state.view = window.location.hash === '#graph' ? 'graph' : 'detail';
+    state.view = window.location.hash === '#graph'
+      ? 'graph'
+      : window.location.hash === '#comments' ? 'comments' : 'detail';
     renderStats();
     setView(state.view, false);
     el('viewTabs').addEventListener('click', event => {
@@ -955,15 +1160,32 @@ async function boot() {
     el('search').addEventListener('input', event => {
       state.query = event.target.value;
       if (state.view === 'graph') renderGraph();
+      else if (state.view === 'comments') renderCommentList();
       else renderList();
     });
     el('logicList').addEventListener('click', event => {
+      if (state.view === 'comments') {
+        const row = event.target.closest('[data-comment-id]');
+        if (!row) return;
+        if (state.selectedComment !== row.dataset.commentId) state.removeCommon = false;
+        state.selectedComment = row.dataset.commentId;
+        renderCommentList();
+        return;
+      }
       const button = event.target.closest('[data-id]');
       if (!button) return;
       state.selected = button.dataset.id;
       renderList();
     });
     el('detail').addEventListener('click', event => {
+      const commentLogic = event.target.closest('[data-comment-logic]');
+      if (commentLogic) {
+        state.selected = commentLogic.dataset.commentLogic;
+        state.query = '';
+        el('search').value = '';
+        setView('detail');
+        return;
+      }
       const logicNode = event.target.closest('[data-graph-logic]');
       if (logicNode) {
         state.selected = logicNode.dataset.graphLogic;
@@ -976,6 +1198,11 @@ async function boot() {
         state.graphSnippet = snippetNode.dataset.graphSnippet;
         renderGraph();
       }
+    });
+    el('detail').addEventListener('change', event => {
+      if (event.target.id !== 'removeCommon') return;
+      state.removeCommon = event.target.checked;
+      renderCommentDetail();
     });
   } catch (error) {
     el('logicList').innerHTML = '';

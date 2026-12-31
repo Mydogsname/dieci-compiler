@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/comments"
 	"github.com/Mydogsname/dieci-compiler/internal/reviews"
 	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
@@ -86,8 +87,11 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 		!strings.Contains(string(html), "语义评审") ||
 		!strings.Contains(string(html), "reviewPanelHTML") ||
 		!strings.Contains(string(html), "graphLayout") ||
+		!strings.Contains(string(html), "业务注释") ||
+		!strings.Contains(string(html), "实现字符占比") ||
+		!strings.Contains(string(html), "去除公共代码") ||
+		!strings.Contains(string(html), "removeCommon") ||
 		strings.Contains(string(html), "commitSha") ||
-		strings.Contains(string(html), "业务注释") ||
 		strings.Contains(string(html), "功能说明") {
 		t.Fatalf("unexpected page: %d %s", response.StatusCode, html[:min(len(html), 200)])
 	}
@@ -111,7 +115,8 @@ func TestHandlerServesDataAndReadonlyPage(t *testing.T) {
 		!strings.Contains(data.Snippets[0].CodeText, "amount <= 0") ||
 		len(data.Checks) != 1 || data.Checks[0].Status != snippets.CheckFresh ||
 		len(data.Reviews) != 1 || !data.Reviews[0].Valid ||
-		data.Reviews[0].Verdict != reviews.VerdictConsistent {
+		data.Reviews[0].Verdict != reviews.VerdictConsistent ||
+		len(data.Comments) != 0 || len(data.CommentStats) != 0 || data.CodeCharTotal <= 0 {
 		t.Fatalf("unexpected API data: %#v", data)
 	}
 
@@ -163,5 +168,149 @@ func TestHandlerWithoutStoreIsActionable(t *testing.T) {
 	response.Body.Close()
 	if response.StatusCode != http.StatusNotFound || !strings.Contains(string(body), "dieci init") {
 		t.Fatalf("unexpected response: %d %s", response.StatusCode, body)
+	}
+}
+
+func TestHandlerExposesBusinessCommentsAndCharacterShare(t *testing.T) {
+	root := t.TempDir()
+	firstLogic, err := annotations.Add(root, annotations.AddInput{
+		Title: "第一条逻辑", Statement: "读取订单金额。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondLogic, err := annotations.Add(root, annotations.AddInput{
+		Title: "第二条逻辑", Statement: "写回订单结果。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "src", "order.go"),
+		[]byte("alpha\nbeta\ngamma\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snippets.Record(root, snippets.Input{
+		LogicIDs: []string{firstLogic.ID}, FilePath: "src/order.go",
+		StartLine: 1, EndLine: 2, Relation: "implements",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snippets.Record(root, snippets.Input{
+		LogicIDs: []string{secondLogic.ID}, FilePath: "src/order.go",
+		StartLine: 2, EndLine: 2, Relation: "implements",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	firstComment, err := comments.Create(root, comments.CreateInput{
+		LogicID: firstLogic.ID, Text: "金额必须大于零。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondComment, err := comments.Create(root, comments.CreateInput{
+		LogicID: secondLogic.ID, Text: "结果必须写回。",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeBefore, err := os.ReadFile(comments.StorePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server := httptest.NewServer(Handler(root))
+	defer server.Close()
+	fetch := func() payload {
+		response, err := http.Get(server.URL + "/api/data")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			body, _ := io.ReadAll(response.Body)
+			t.Fatalf("unexpected API response: %d %s", response.StatusCode, body)
+		}
+		var data payload
+		if err := json.NewDecoder(response.Body).Decode(&data); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	first := fetch()
+	if len(first.Comments) != 2 || len(first.CommentStats) != 2 || first.CodeCharTotal != 14 {
+		t.Fatalf("unexpected comment payload: %#v", first)
+	}
+	byComment := commentStatsByID(t, first.CommentStats)
+	statFirst := byComment[firstComment.ID]
+	statSecond := byComment[secondComment.ID]
+	if statFirst.IncludedChars != 9 || statFirst.ExclusiveChars != 5 || statFirst.CommonChars != 4 ||
+		statSecond.IncludedChars != 4 || statSecond.ExclusiveChars != 0 || statSecond.CommonChars != 4 {
+		t.Fatalf("unexpected comment stats: %#v %#v", statFirst, statSecond)
+	}
+	if statFirst.IncludedPercent == statFirst.ExclusivePercent || statFirst.ExclusivePercent <= 0 {
+		t.Fatalf("toggle needs both inclusive and exclusive percents: %#v", statFirst)
+	}
+
+	response, err := http.Get(server.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	page := string(html)
+	if response.StatusCode != http.StatusOK || !strings.Contains(page, "业务注释") ||
+		!strings.Contains(page, "实现字符占比") ||
+		!strings.Contains(page, "去除公共代码") ||
+		!strings.Contains(page, "id=\"removeCommon\"") ||
+		!strings.Contains(page, "state.removeCommon = event.target.checked") ||
+		!strings.Contains(page, "只影响当前选中的业务注释") {
+		t.Fatalf("comment page markers missing: %d", response.StatusCode)
+	}
+
+	second := fetch()
+	if len(second.Comments) != len(first.Comments) ||
+		len(second.CommentStats) != len(first.CommentStats) ||
+		second.CodeCharTotal != first.CodeCharTotal {
+		t.Fatalf("repeated requests changed stats: %#v", second)
+	}
+	for i := range first.Comments {
+		if first.Comments[i].ID != second.Comments[i].ID ||
+			first.CommentStats[i] != second.CommentStats[i] {
+			t.Fatalf("comment stats changed between reads: %#v vs %#v", first.CommentStats, second.CommentStats)
+		}
+	}
+	storeAfter, err := os.ReadFile(comments.StorePath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(storeAfter) != string(storeBefore) {
+		t.Fatalf("read-only stats request modified comments.json")
+	}
+	for _, marker := range []string{"Percent", "percent", "includedChars", "exclusiveChars", "commentStats", "codeCharTotal"} {
+		if strings.Contains(string(storeAfter), marker) {
+			t.Fatalf("comments.json must not persist computed stats: found %q", marker)
+		}
+	}
+}
+
+func TestCommentToggleDefaultsToIncludedAndOnlyAffectsSelected(t *testing.T) {
+	page := string(indexHTML)
+	markers := []string{
+		"removeCommon: false",
+		"const exclusive = Boolean(state.removeCommon);",
+		`id="removeCommon"${exclusive ? ' checked' : ''}`,
+		"state.removeCommon = event.target.checked;",
+		"renderCommentDetail();",
+		"fmtPercent(stat?.includedPercent || 0)",
+		"只影响当前选中的业务注释",
+		"if (state.selectedComment !== row.dataset.commentId) state.removeCommon = false;",
+	}
+	for _, marker := range markers {
+		if !strings.Contains(page, marker) {
+			t.Fatalf("comment toggle marker missing: %s", marker)
+		}
 	}
 }
