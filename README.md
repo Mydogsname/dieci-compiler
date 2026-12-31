@@ -41,7 +41,7 @@ Here is what `dieci check --json` prints after the record above (a real run, abr
 | User | How to use | What they can do |
 |---|---|---|
 | AI user | `dieci` CLI, `dieci review api`, `--json`, [AI_README.md](AI_README.md) (AI operator guide, currently in Chinese) | Write comments, write and edit code logic, capture code snippets, check drift, submit downward and upward reviews, run the pre-merge check |
-| Human user | Local read-only page `dieci ui`, this README | Browse code logic, code text, relations, drift, review conclusions and evidence |
+| Human user | Local read-only page `dieci ui`, this README | Browse code logic, code text, business comments with implementation character share, relations, drift, review conclusions and evidence |
 
 The human-facing page is currently **display only**: it offers no editing, capture, review submission or approval. Code logic and code snippet writes go through the CLI; comments and upward reviews can also be written through the review API. The project configuration decides which check conditions apply and which review conclusions are acceptable.
 
@@ -422,7 +422,11 @@ The page displays:
 - the real code text, path, line numbers, language, relation, content fingerprint and capture time of each linked code snippet;
 - the drift status of each snippet: snapshot matches, code changed, moved, file missing, unreadable;
 - semantic reviews: latest verdict, reviewer and time, individual assertions, code evidence, missing behaviors and reasons for re-review;
-- top statistics: code logic, code snippets, stale snippets, reviewed, needs re-review, unreviewed;
+- a "business comments" view: a searchable comment list showing each comment's text, linked code logic and implementation character share; the detail panel shows the comment text, linked code logic title and description, and the comment's character statistics;
+- implementation character share: covered characters are the non-whitespace Unicode characters in the current file line ranges of the comment's linked code snippets that are currently `fresh` with relation `implements`; overlapping snippets and ranges of the same comment are deduplicated by file, line and character position. The denominator is the total number of non-whitespace Unicode characters in workspace text files after applying the `.dieci/verify.json` `exclude` rules, skipping `.git`, binary files and invalid UTF-8; it is computed from the working tree without Git and never changes with the selected comment. The page shows the percentage (one decimal place) together with the raw character count;
+- common characters are non-whitespace characters covered by more than one business comment (judged by comment coverage sets, not by the number of code logic entries). For the currently selected comment, the "remove common code" switch (off by default) switches only that comment's displayed statistics between including common (all characters covered by the comment) and excluding common (characters covered only by that comment); the detail panel always shows the included count/percentage, the excluded count/percentage and the common character count. Other comments keep showing the included-common percentage;
+- these character statistics are computed on every request/refresh from the current files and are not written to `.dieci`; the page stays read-only and adds no AI/HTTP write interface. When `.dieci/comments.json` does not exist, the comment area shows an empty state instead of an error;
+- top statistics: code logic, code snippets, business comments, stale snippets, reviewed, needs re-review, unreviewed;
 - a two-column "relations" view: code logic → code snippets, with drift status marked on snippet nodes.
 
 The page is read-only: it offers no editing, capture, review submission, approval or deletion. Its content comes from `.dieci` data; there are no model calls and it does not modify code.
@@ -583,7 +587,7 @@ go test ./...
 go vet ./...
 ```
 
-Covers code logic addition/editing, concurrency and corruption protection; real code snippet capture, drift and snapshot retention; semantic review verdicts, evidence, invalidation and concurrency protection; comment creation, empty text, references and content hashes; upward review results, hash binding and storage isolation; review API tokens, four-endpoint scope, input/output and submission; pre-merge check coverage, reviews, deleted lines and configuration; CLI JSON; read-only page data.
+Covers code logic addition/editing, concurrency and corruption protection; real code snippet capture, drift and snapshot retention; semantic review verdicts, evidence, invalidation and concurrency protection; comment creation, empty text, references and content hashes; upward review results, hash binding and storage isolation; review API tokens, four-endpoint scope, input/output and submission; pre-merge check coverage, reviews, deleted lines and configuration; CLI JSON; read-only page data; business comment character-share counting, workspace denominator, overlap deduplication and common/exclusive statistics.
 
 ## License
 

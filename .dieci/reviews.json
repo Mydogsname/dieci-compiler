@@ -18789,6 +18789,2350 @@
       "verdict": "consistent",
       "summary": "当前 fresh 片段与描述一致：CheckAll/SummarizeChecks 的汇总与 JSON/文本输出、fresh 决定退出码 0/1、只读实现及 --help/参数错误/执行失败路径均有直接代码证据。",
       "createdAt": "2026-12-31T03:37:27.4273473Z"
+    },
+    {
+      "id": "rev-f5e55d3135ab",
+      "direction": "down",
+      "logicId": "ann-0976460ee143",
+      "logicHash": "9f09dbbaa42d25a82f84618b539259fed61ef4a5736706c5b4fadde11ececd29",
+      "targets": [
+        {
+          "snippetId": "snip-ca9bd5286f52",
+          "codeHash": "4ae41ef78cf2d7ab217341ac12d03545c71e6f384bed2a784fa66bc90e59d0a9"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "从工作区根目录 root 开始递归遍历，仅处理普通文件，目录和非普通类型条目被跳过。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 69,
+              "endLine": 81,
+              "quote": "\twalkErr := filepath.WalkDir(root, func(current string, entry fs.DirEntry, err error) error {\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif entry.Name() == \".git\" {\n\t\t\tif entry.IsDir() {\n\t\t\t\treturn filepath.SkipDir\n\t\t\t}\n\t\t\treturn nil\n\t\t}\n\t\tif entry.IsDir() || !entry.Type().IsRegular() {\n\t\t\treturn nil\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "名为 .git 的目录被整体跳过（返回 filepath.SkipDir），名为 .git 的非目录条目也被忽略。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 73,
+              "endLine": 78,
+              "quote": "\t\tif entry.Name() == \".git\" {\n\t\t\tif entry.IsDir() {\n\t\t\t\treturn filepath.SkipDir\n\t\t\t}\n\t\t\treturn nil\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "包含 NUL 字节或不是合法 UTF-8 的文件会被跳过，不计入统计。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 49,
+              "endLine": 52,
+              "quote": "func sourceLines(data []byte) ([]string, error) {\n\tif bytes.IndexByte(data, 0) \u003e= 0 || !utf8.Valid(data) {\n\t\treturn nil, errors.New(\"文件不是可读取的文本代码（二进制或不支持的编码）\")\n\t}"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 94,
+              "endLine": 96,
+              "quote": "\t\tlines, err := sourceLines(data)\n\t\tif err != nil {\n\t\t\treturn nil"
+            }
+          ]
+        },
+        {
+          "text": "通过 verify.LoadConfig(root, \"\") 取得配置，并以相对 root、转化为 / 分隔的路径调用 config.IsExcluded(rel)，命中的文件被排除。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 64,
+              "endLine": 64,
+              "quote": "\tconfig, err := verify.LoadConfig(root, \"\")"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 82,
+              "endLine": 89,
+              "quote": "\t\trel, err := filepath.Rel(root, current)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\trel = filepath.ToSlash(rel)\n\t\tif config.IsExcluded(rel) {\n\t\t\treturn nil\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "排除配置来自 .dieci/verify.json，且该文件缺失时使用 verify 的默认配置。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 60,
+              "endLine": 67,
+              "quote": "// CountWorkspaceChars 统计工作区源码文件的非空白 Unicode 字符总数，不依赖 Git。\n// 遍历工作区根目录下普通文本文件；跳过 .git，含 NUL 或非法 UTF-8 的文件跳过，\n// 并套用 .dieci/verify.json 的 exclude（文件不存在时用 verify 默认配置）。\nfunc CountWorkspaceChars(root string) (int, error) {\n\tconfig, err := verify.LoadConfig(root, \"\")\n\tif err != nil {\n\t\treturn 0, err\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "统计按 Unicode rune 逐个检查，仅将 !unicode.IsSpace(r) 的非空白字符计入。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 40,
+              "endLine": 44,
+              "quote": "\tfor _, r := range text {\n\t\tif !unicode.IsSpace(r) {\n\t\t\tcount++\n\t\t}\n\t}"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 98,
+              "endLine": 100,
+              "quote": "\t\tfor _, line := range lines {\n\t\t\ttotal += CountNonSpaceRunes(line)\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "返回值为所有纳入文件各行非空白 rune 累加得到的总数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 98,
+              "endLine": 100,
+              "quote": "\t\tfor _, line := range lines {\n\t\t\ttotal += CountNonSpaceRunes(line)\n\t\t}"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 106,
+              "endLine": 106,
+              "quote": "\treturn total, nil"
+            }
+          ]
+        },
+        {
+          "text": "计数不依赖 Git，仅通过本地文件系统遍历（filepath.WalkDir）完成。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 69,
+              "endLine": 69,
+              "quote": "\twalkErr := filepath.WalkDir(root, func(current string, entry fs.DirEntry, err error) error {"
+            }
+          ]
+        },
+        {
+          "text": "CountWorkspaceChars 只接收 root 参数，每次调用都从 total=0 重新遍历累加，不接收也不依赖选中的业务注释。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 63,
+              "endLine": 69,
+              "quote": "func CountWorkspaceChars(root string) (int, error) {\n\tconfig, err := verify.LoadConfig(root, \"\")\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\ttotal := 0\n\twalkErr := filepath.WalkDir(root, func(current string, entry fs.DirEntry, err error) error {"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 106,
+              "endLine": 106,
+              "quote": "\treturn total, nil"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "单个文件读取失败（os.ReadFile 出错）时静默跳过该文件，不返回错误并继续统计其余文件。",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 90,
+              "endLine": 93,
+              "quote": "\t\tdata, err := os.ReadFile(current)\n\t\tif err != nil {\n\t\t\treturn nil\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "verify 配置加载失败或目录遍历出错时，函数返回错误（0, err），而不是返回部分统计结果。",
+          "evidence": [
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 64,
+              "endLine": 67,
+              "quote": "\tconfig, err := verify.LoadConfig(root, \"\")\n\tif err != nil {\n\t\treturn 0, err\n\t}"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 70,
+              "endLine": 72,
+              "quote": "\t\tif err != nil {\n\t\t\treturn err\n\t\t}"
+            },
+            {
+              "snippetId": "snip-ca9bd5286f52",
+              "startLine": 103,
+              "endLine": 105,
+              "quote": "\tif walkErr != nil {\n\t\treturn 0, walkErr\n\t}"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "遍历普通文件、跳过 .git 与二进制/非法 UTF-8 文件、按 .dieci/verify.json 的 exclude（缺失时回退默认配置）排除、rune 非空白计数、不依赖 Git 且每次实时计算均有代码或注释证据；但描述未提及单文件读取失败时静默跳过，以及配置加载/目录遍历出错时向上返回错误，判为 partial。",
+      "createdAt": "2026-12-31T06:12:38.4330086Z"
+    },
+    {
+      "id": "rev-812aa2986a8e",
+      "direction": "down",
+      "logicId": "ann-79a211964526",
+      "logicHash": "3eeeaa352cf12e8f6c3bc3186c5216708268e1075be1e367c65f1901652b9f78",
+      "targets": [
+        {
+          "snippetId": "snip-3da9e5db08a3",
+          "codeHash": "5f961f6c810156fa7a8ad9519f527ab78ff394f9950cced9c28d7fec061ad7a9"
+        },
+        {
+          "snippetId": "snip-4a74afac92aa",
+          "codeHash": "1a02bb69420179c7acb11401aa4015ae009359232246f8388c5ca19797f8a9e9"
+        },
+        {
+          "snippetId": "snip-5b2cc08c66a3",
+          "codeHash": "5659c0a3af044ebdf730b54dafce0048ccd2a8e40f9dfe0fb4deb616831c1887"
+        },
+        {
+          "snippetId": "snip-7472f6d6b6ef",
+          "codeHash": "b1ab1ffb3987e1d7d9539113424c51161ad4dc2d72d4329ffa44193dedf65597"
+        },
+        {
+          "snippetId": "snip-99e471c9bd12",
+          "codeHash": "0e1e1ec7fee5a4e43d06d318c26a551e3f1d5d6404c4dce4484a7d347313cfd0"
+        },
+        {
+          "snippetId": "snip-d07dd56bc4a5",
+          "codeHash": "67a41b3f42ad770d246e20f5bd6826e0d368d627e770fa44c6dad7b5774f3e41"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "页面头部存在可切换到“业务注释”视图（data-view=comments）的标签页按钮。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-5b2cc08c66a3",
+              "startLine": 446,
+              "endLine": 450,
+              "quote": "    \u003cdiv class=\"view-tabs\" id=\"viewTabs\"\u003e\n      \u003cbutton type=\"button\" data-view=\"detail\" class=\"active\"\u003e代码逻辑\u003c/button\u003e\n      \u003cbutton type=\"button\" data-view=\"graph\"\u003e关系图\u003c/button\u003e\n      \u003cbutton type=\"button\" data-view=\"comments\"\u003e业务注释\u003c/button\u003e\n    \u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "切换到业务注释视图时会调用 renderCommentList 渲染注释列表。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-4a74afac92aa",
+              "startLine": 1120,
+              "endLine": 1123,
+              "quote": "  } else if (view === 'comments') {\n    state.graphSnippet = null;\n    el('search').placeholder = '搜索业务注释、代码逻辑、代码原文……';\n    renderCommentList();"
+            }
+          ]
+        },
+        {
+          "text": "注释列表支持按搜索输入的关键字过滤：filteredComments 依据查询词匹配注释字段并返回可见集合，在搜索框输入时重新渲染注释列表。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 576,
+              "endLine": 600,
+              "quote": "function filteredComments() {\n  const all = state.data.comments || [];\n  const query = state.query.trim().toLowerCase();\n  if (!query) return new Set(all.map(item =\u003e item.id));\n  const logics = logicById();\n  const checks = checksBySnippet();\n  const codeByLogic = new Map();\n  for (const snippet of state.data.snippets || []) {\n    if ((checks.get(snippet.id)?.status || 'fresh') !== 'fresh') continue;\n    for (const link of snippet.logics || []) {\n      if (link.relation !== 'implements') continue;\n      if (!codeByLogic.has(link.logicId)) codeByLogic.set(link.logicId, []);\n      codeByLogic.get(link.logicId).push(`${snippet.filePath}\\n${snippet.codeText}`);\n    }\n  }\n  const matches = new Set();\n  for (const comment of all) {\n    const logic = logics.get(comment.logicId);\n    const text = [comment.id, comment.logicId, comment.text, '业务注释',\n      logic ? logic.title : '', logic ? logic.statement : '',\n      ...(codeByLogic.get(comment.logicId) || [])].join('\\n').toLowerCase();\n    if (text.includes(query)) matches.add(comment.id);\n  }\n  return matches;\n}"
+            },
+            {
+              "snippetId": "snip-7472f6d6b6ef",
+              "startLine": 1160,
+              "endLine": 1164,
+              "quote": "    el('search').addEventListener('input', event =\u003e {\n      state.query = event.target.value;\n      if (state.view === 'graph') renderGraph();\n      else if (state.view === 'comments') renderCommentList();\n      else renderList();"
+            }
+          ]
+        },
+        {
+          "text": "列表每行固定按“包含公共”口径显示该注释的占比（includedPercent），不随去除公共开关变化。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 629,
+              "endLine": 629,
+              "quote": "          \u003cspan class=\"tag\"\u003e包含公共 ${esc(fmtPercent(stat?.includedPercent || 0))}\u003c/span\u003e"
+            }
+          ]
+        },
+        {
+          "text": "详情展示当前选中注释的完整文本。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 681,
+              "endLine": 681,
+              "quote": "    \u003cdiv class=\"body comment-text\"\u003e${current.text ? esc(current.text) : '\u003cspan class=\"comment-empty-text\"\u003e（空注释）\u003c/span\u003e'}\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "详情展示关联代码逻辑：逻辑存在时显示其标题按钮和 statement 说明，逻辑不存在时显示“关联的代码逻辑不存在”的提示。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 663,
+              "endLine": 669,
+              "quote": "  const logic = logicById().get(current.logicId);\n  const logicHTML = logic\n    ? `\u003cbutton type=\"button\" class=\"chip\" data-comment-logic=\"${esc(logic.id)}\"\u003e${esc(logic.title)}\u003c/button\u003e`\n    : '\u003cspan class=\"tag warn\"\u003e关联的代码逻辑不存在\u003c/span\u003e';\n  const logicStatement = logic\n    ? `\u003cp class=\"stat-help\"\u003e${esc(logic.statement)}\u003c/p\u003e`\n    : '';"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 682,
+              "endLine": 686,
+              "quote": "    \u003cdiv class=\"section\"\u003e\n      \u003ch3\u003e关联代码逻辑\u003c/h3\u003e\n      \u003cdiv\u003e${logicHTML}\u003c/div\u003e\n      ${logicStatement}\n    \u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "详情展示包含公共、去除公共、公共字符三项统计卡片：前两者显示字符数与占全库源码的百分比，公共字符显示字符数（包含公共−去除公共）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 687,
+              "endLine": 705,
+              "quote": "    \u003cdiv class=\"section\"\u003e\n      \u003ch3\u003e实现字符占比\u003c/h3\u003e\n      \u003cdiv class=\"stat-cards\"\u003e\n        \u003cdiv class=\"stat-card${activeIncluded}\"\u003e\n          \u003cdiv class=\"stat-card-label\"\u003e包含公共${exclusive ? '' : ' · 当前口径'}\u003c/div\u003e\n          \u003cdiv class=\"stat-card-value\"\u003e${includedChars} \u003cspan class=\"stat-card-sub\"\u003e字符\u003c/span\u003e\u003c/div\u003e\n          \u003cdiv class=\"stat-card-sub\"\u003e占全库源码 ${esc(fmtPercent(includedPercent))}\u003c/div\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"stat-card${activeExclusive}\"\u003e\n          \u003cdiv class=\"stat-card-label\"\u003e去除公共${exclusive ? ' · 当前口径' : ''}\u003c/div\u003e\n          \u003cdiv class=\"stat-card-value\"\u003e${exclusiveChars} \u003cspan class=\"stat-card-sub\"\u003e字符\u003c/span\u003e\u003c/div\u003e\n          \u003cdiv class=\"stat-card-sub\"\u003e占全库源码 ${esc(fmtPercent(exclusivePercent))}\u003c/div\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"stat-card\"\u003e\n          \u003cdiv class=\"stat-card-label\"\u003e公共字符\u003c/div\u003e\n          \u003cdiv class=\"stat-card-value\"\u003e${commonChars} \u003cspan class=\"stat-card-sub\"\u003e字符\u003c/span\u003e\u003c/div\u003e\n          \u003cdiv class=\"stat-card-sub\"\u003e包含公共 − 去除公共\u003c/div\u003e\n        \u003c/div\u003e\n      \u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "去除公共代码开关默认关闭：state.removeCommon 初始为 false，复选框默认不勾选。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-5b2cc08c66a3",
+              "startLine": 490,
+              "endLine": 493,
+              "quote": "const state = {\n  data: null, selected: null, selectedComment: null, removeCommon: false,\n  query: '', view: 'detail', graphSnippet: null\n};"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 706,
+              "endLine": 708,
+              "quote": "      \u003clabel class=\"toggle\"\u003e\n        \u003cinput type=\"checkbox\" id=\"removeCommon\"${exclusive ? ' checked' : ''}\u003e\n        去除公共代码（只统计仅由当前注释覆盖的字符）"
+            }
+          ]
+        },
+        {
+          "text": "拨动去除公共开关只重新渲染当前选中注释的详情，并按 removeCommon 在包含公共/去除公共两种口径间切换当前统计与卡片高亮；列表与其他注释仍按包含公共展示。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7472f6d6b6ef",
+              "startLine": 1202,
+              "endLine": 1205,
+              "quote": "    el('detail').addEventListener('change', event =\u003e {\n      if (event.target.id !== 'removeCommon') return;\n      state.removeCommon = event.target.checked;\n      renderCommentDetail();"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 657,
+              "endLine": 662,
+              "quote": "  const exclusive = Boolean(state.removeCommon);\n  const activeIncluded = exclusive ? '' : ' active';\n  const activeExclusive = exclusive ? ' active' : '';\n  const currentStats = exclusive\n    ? `${exclusiveChars} 字符 · ${fmtPercent(exclusivePercent)}`\n    : `${includedChars} 字符 · ${fmtPercent(includedPercent)}`;"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 690,
+              "endLine": 698,
+              "quote": "        \u003cdiv class=\"stat-card${activeIncluded}\"\u003e\n          \u003cdiv class=\"stat-card-label\"\u003e包含公共${exclusive ? '' : ' · 当前口径'}\u003c/div\u003e\n          \u003cdiv class=\"stat-card-value\"\u003e${includedChars} \u003cspan class=\"stat-card-sub\"\u003e字符\u003c/span\u003e\u003c/div\u003e\n          \u003cdiv class=\"stat-card-sub\"\u003e占全库源码 ${esc(fmtPercent(includedPercent))}\u003c/div\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"stat-card${activeExclusive}\"\u003e\n          \u003cdiv class=\"stat-card-label\"\u003e去除公共${exclusive ? ' · 当前口径' : ''}\u003c/div\u003e\n          \u003cdiv class=\"stat-card-value\"\u003e${exclusiveChars} \u003cspan class=\"stat-card-sub\"\u003e字符\u003c/span\u003e\u003c/div\u003e\n          \u003cdiv class=\"stat-card-sub\"\u003e占全库源码 ${esc(fmtPercent(exclusivePercent))}\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "没有注释文件（comments 为空）时，列表和详情都显示空态提示文案。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 613,
+              "endLine": 616,
+              "quote": "  if (!all.length) {\n    el('logicList').innerHTML = `\u003cdiv class=\"empty\" style=\"padding:24px 14px;color:var(--muted)\"\u003e\n      还没有业务注释。评审 AI 或调用方可以通过 \u003cspan class=\"mono\"\u003ePOST /api/comment\u003c/span\u003e 按需写入。\n    \u003c/div\u003e`;"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 643,
+              "endLine": 647,
+              "quote": "      : `\u003cdiv class=\"empty\"\u003e\n          \u003ch2\u003e还没有业务注释\u003c/h2\u003e\n          \u003cp\u003e业务注释保存在 \u003cspan class=\"mono\"\u003e.dieci/comments.json\u003c/span\u003e，由评审 AI 或调用方通过 \u003cspan class=\"mono\"\u003ePOST /api/comment\u003c/span\u003e 按需写入。\u003c/p\u003e\n          \u003cp\u003e没有注释文件时按空列表展示；这个页面只读，不提供写入或审批。\u003c/p\u003e\n        \u003c/div\u003e`;"
+            }
+          ]
+        },
+        {
+          "text": "业务注释视图为只读界面，不提供写入、评审或审批入口。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-3da9e5db08a3",
+              "startLine": 714,
+              "endLine": 714,
+              "quote": "    \u003cdiv class=\"readonly\"\u003e只读界面：业务注释和占比只在这里展示，不提供写入、评审或审批。AI 侧的注释和向上评审仍通过评审 API 写入。\u003c/div\u003e"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "切换选中注释时（点击另一条注释，或筛选后原选中项不可见而自动改选）会把去除公共开关自动重置为关闭。",
+          "evidence": [
+            {
+              "snippetId": "snip-7472f6d6b6ef",
+              "startLine": 1170,
+              "endLine": 1171,
+              "quote": "        if (state.selectedComment !== row.dataset.commentId) state.removeCommon = false;\n        state.selectedComment = row.dataset.commentId;"
+            },
+            {
+              "snippetId": "snip-99e471c9bd12",
+              "startLine": 609,
+              "endLine": 611,
+              "quote": "  } else if (!state.selectedComment || !visible.has(state.selectedComment)) {\n    state.selectedComment = ordered[0]?.id || null;\n    state.removeCommon = false;"
+            }
+          ]
+        },
+        {
+          "text": "点击详情中的关联代码逻辑按钮会清空搜索并跳转到该代码逻辑的详情视图。",
+          "evidence": [
+            {
+              "snippetId": "snip-7472f6d6b6ef",
+              "startLine": 1181,
+              "endLine": 1187,
+              "quote": "      const commentLogic = event.target.closest('[data-comment-logic]');\n      if (commentLogic) {\n        state.selected = commentLogic.dataset.commentLogic;\n        state.query = '';\n        el('search').value = '';\n        setView('detail');\n        return;"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "描述中的视图切换、列表搜索、列表固定按包含公共显示占比、详情全文与关联逻辑及三项统计、开关默认关闭且只影响当前注释、无注释空态均有代码支持；但代码在切换选中注释时自动把去除公共开关重置为关闭，且点击关联代码逻辑按钮会跳转到逻辑详情，这两项行为描述未提及。",
+      "createdAt": "2026-12-31T06:12:38.5009626Z"
+    },
+    {
+      "id": "rev-735b6e25d44c",
+      "direction": "down",
+      "logicId": "ann-938643ac3358",
+      "logicHash": "0a2d2575bbc486218446c4567c22673381f05f3ae46e85dfc97f3d93ce0ed8de",
+      "targets": [
+        {
+          "snippetId": "snip-6e0972b16dd3",
+          "codeHash": "8a3e57a203bd49f47acc8bb82a887aae2412e066ee166aee637a9655964ce4e3"
+        },
+        {
+          "snippetId": "snip-72731fc466a3",
+          "codeHash": "d58eac55a0363353fcb32a5d8f9362e3f46a0568d7aa70f4748f88b1b1f84f70"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "只把当前 fresh 且 relation=implements 的关联片段按 link.LogicID 归入对应逻辑，非 fresh 片段和非 implements 关联会被过滤掉。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 142,
+              "endLine": 156,
+              "quote": "\tstatusBySnippet := make(map[string]snippets.CheckStatus, len(checks))\n\tfor _, check := range checks {\n\t\tstatusBySnippet[check.SnippetID] = check.Status\n\t}\n\tfreshImplements := make(map[string][]snippets.Snippet)\n\tfor _, snippet := range snippetList {\n\t\tif statusBySnippet[snippet.ID] != snippets.CheckFresh {\n\t\t\tcontinue\n\t\t}\n\t\tfor _, link := range snippet.Logics {\n\t\t\tif link.Relation != \"implements\" {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tfreshImplements[link.LogicID] = append(freshImplements[link.LogicID], snippet)\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "每条业务注释只使用其 logicId 对应的上述片段来统计覆盖字符。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 180,
+              "endLine": 182,
+              "quote": "\tfor index, comment := range commentList {\n\t\tpositions := make(map[charPosition]struct{})\n\t\tfor _, snippet := range freshImplements[comment.LogicID] {"
+            }
+          ]
+        },
+        {
+          "text": "统计范围限定在片段在当前文件中的对应行范围，只遍历 StartLine 到 EndLine 的行。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 187,
+              "endLine": 191,
+              "quote": "\t\t\tfor lineNo := snippet.StartLine; lineNo \u003c= snippet.EndLine; lineNo++ {\n\t\t\t\tfor _, position := range linePositions(snippet.FilePath, lineNo, lines[lineNo-1]) {\n\t\t\t\t\tpositions[position] = struct{}{}\n\t\t\t\t}\n\t\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "同一注释的多个片段或重叠区间按文件、行、字符位置三元组并集去重，不重复计数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-72731fc466a3",
+              "startLine": 110,
+              "endLine": 119,
+              "quote": "func linePositions(file string, lineNo int, line string) []charPosition {\n\tvar positions []charPosition\n\tcolumn := 0\n\tfor _, r := range line {\n\t\tif !unicode.IsSpace(r) {\n\t\t\tpositions = append(positions, charPosition{file: file, line: lineNo, column: column})\n\t\t}\n\t\tcolumn++\n\t}\n\treturn positions"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 181,
+              "endLine": 196,
+              "quote": "\t\tpositions := make(map[charPosition]struct{})\n\t\tfor _, snippet := range freshImplements[comment.LogicID] {\n\t\t\tlines, ok := linesFor(snippet.FilePath)\n\t\t\tif !ok || snippet.StartLine \u003c 1 || snippet.EndLine \u003c snippet.StartLine || snippet.EndLine \u003e len(lines) {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tfor lineNo := snippet.StartLine; lineNo \u003c= snippet.EndLine; lineNo++ {\n\t\t\t\tfor _, position := range linePositions(snippet.FilePath, lineNo, lines[lineNo-1]) {\n\t\t\t\t\tpositions[position] = struct{}{}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t\tfor position := range positions {\n\t\t\tcoveredBy[position]++\n\t\t}\n\t\tcoverage[index] = positions"
+            }
+          ]
+        },
+        {
+          "text": "只统计非空白 Unicode 字符，空白字符（unicode.IsSpace 为真）不产生字符位置。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-72731fc466a3",
+              "startLine": 113,
+              "endLine": 118,
+              "quote": "\tfor _, r := range line {\n\t\tif !unicode.IsSpace(r) {\n\t\t\tpositions = append(positions, charPosition{file: file, line: lineNo, column: column})\n\t\t}\n\t\tcolumn++\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "包含公共字符数等于该注释覆盖的全部去重字符数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 200,
+              "endLine": 201,
+              "quote": "\tfor index, comment := range commentList {\n\t\tincluded := len(coverage[index])"
+            }
+          ]
+        },
+        {
+          "text": "去除公共字符数等于仅被该注释覆盖的字符数，即 coveredBy 计数为 1 的位置数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 193,
+              "endLine": 195,
+              "quote": "\t\tfor position := range positions {\n\t\t\tcoveredBy[position]++\n\t\t}"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 202,
+              "endLine": 206,
+              "quote": "\t\texclusive := 0\n\t\tfor position := range coverage[index] {\n\t\t\tif coveredBy[position] == 1 {\n\t\t\t\texclusive++\n\t\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "公共字符数等于包含公共字符数减去去除公共字符数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 213,
+              "endLine": 213,
+              "quote": "\t\t\tCommonChars:      included - exclusive,"
+            }
+          ]
+        },
+        {
+          "text": "公共/独占的判断按业务注释覆盖集合计数：每条注释先按自己的并集位置向 coveredBy 累加，被多条注释覆盖的位置不计入任意一条的独占字符。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 178,
+              "endLine": 179,
+              "quote": "\tcoverage := make([]map[charPosition]struct{}, len(commentList))\n\tcoveredBy := make(map[charPosition]int)"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 193,
+              "endLine": 196,
+              "quote": "\t\tfor position := range positions {\n\t\t\tcoveredBy[position]++\n\t\t}\n\t\tcoverage[index] = positions"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 203,
+              "endLine": 206,
+              "quote": "\t\tfor position := range coverage[index] {\n\t\t\tif coveredBy[position] == 1 {\n\t\t\t\texclusive++\n\t\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "包含公共百分比和去除公共百分比都以 CountWorkspaceChars(root) 返回的 total 为分母，按 float64(part)/float64(total)*100 计算。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 137,
+              "endLine": 140,
+              "quote": "\ttotal, err := CountWorkspaceChars(root)\n\tif err != nil {\n\t\treturn nil, 0, err\n\t}"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 214,
+              "endLine": 215,
+              "quote": "\t\t\tIncludedPercent:  percentOf(included, total),\n\t\t\tExclusivePercent: percentOf(exclusive, total),"
+            },
+            {
+              "snippetId": "snip-72731fc466a3",
+              "startLine": 122,
+              "endLine": 126,
+              "quote": "func percentOf(part, total int) float64 {\n\tif total \u003c= 0 {\n\t\treturn 0\n\t}\n\treturn float64(part) / float64(total) * 100"
+            }
+          ]
+        },
+        {
+          "text": "total 的具体含义是工作区全库源码的非空白字符总数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-72731fc466a3",
+              "startLine": 131,
+              "endLine": 137,
+              "quote": "// 覆盖字符只来自当前 fresh 且 relation=implements 的关联片段，只看片段在\n// 当前文件对应行范围内的非空白 Unicode 字符；同一注释的多个片段或重叠区间\n// 按“文件 + 行 + 字符位置”并集去重。一个字符被多条业务注释覆盖时对它们而言\n// 是公共字符；包含公共 = 该注释覆盖的全部字符，去除公共 = 仅被该注释覆盖的\n// 字符，公共 = 两者之差。分母始终是工作区源码的全部非空白字符总数。\nfunc ComputeCommentStats(root string, commentList []comments.Annotation, snippetList []snippets.Snippet, checks []snippets.Check) ([]CommentStat, int, error) {\n\ttotal, err := CountWorkspaceChars(root)"
+            }
+          ]
+        },
+        {
+          "text": "统计在每次调用 ComputeCommentStats 时基于当前传入的注释、片段和检查状态实时计算并返回，函数内部不写入持久化存储。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 136,
+              "endLine": 157,
+              "quote": "func ComputeCommentStats(root string, commentList []comments.Annotation, snippetList []snippets.Snippet, checks []snippets.Check) ([]CommentStat, int, error) {\n\ttotal, err := CountWorkspaceChars(root)\n\tif err != nil {\n\t\treturn nil, 0, err\n\t}\n\n\tstatusBySnippet := make(map[string]snippets.CheckStatus, len(checks))\n\tfor _, check := range checks {\n\t\tstatusBySnippet[check.SnippetID] = check.Status\n\t}\n\tfreshImplements := make(map[string][]snippets.Snippet)\n\tfor _, snippet := range snippetList {\n\t\tif statusBySnippet[snippet.ID] != snippets.CheckFresh {\n\t\t\tcontinue\n\t\t}\n\t\tfor _, link := range snippet.Logics {\n\t\t\tif link.Relation != \"implements\" {\n\t\t\t\tcontinue\n\t\t\t}\n\t\t\tfreshImplements[link.LogicID] = append(freshImplements[link.LogicID], snippet)\n\t\t}\n\t}"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 211,
+              "endLine": 218,
+              "quote": "\t\t\tIncludedChars:    included,\n\t\t\tExclusiveChars:   exclusive,\n\t\t\tCommonChars:      included - exclusive,\n\t\t\tIncludedPercent:  percentOf(included, total),\n\t\t\tExclusivePercent: percentOf(exclusive, total),\n\t\t})\n\t}\n\treturn stats, total, nil"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "源码文件读取失败、源码行切分失败，或片段行范围非法（StartLine\u003c1、EndLine\u003cStartLine、EndLine 超过文件行数）时，静默跳过该片段并继续处理其他片段。",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 160,
+              "endLine": 175,
+              "quote": "\tlinesFor := func(filePath string) ([]string, bool) {\n\t\tif lines, cached := linesByFile[filePath]; cached {\n\t\t\treturn lines, lines != nil\n\t\t}\n\t\tdata, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(filePath)))\n\t\tif err != nil {\n\t\t\tlinesByFile[filePath] = nil\n\t\t\treturn nil, false\n\t\t}\n\t\tlines, err := sourceLines(data)\n\t\tif err != nil {\n\t\t\tlinesByFile[filePath] = nil\n\t\t\treturn nil, false\n\t\t}\n\t\tlinesByFile[filePath] = lines\n\t\treturn lines, true"
+            },
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 183,
+              "endLine": 186,
+              "quote": "\t\t\tlines, ok := linesFor(snippet.FilePath)\n\t\t\tif !ok || snippet.StartLine \u003c 1 || snippet.EndLine \u003c snippet.StartLine || snippet.EndLine \u003e len(lines) {\n\t\t\t\tcontinue\n\t\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "当全库非空白字符总数 total\u003c=0 时，percentOf 直接返回 0 而不做除法。",
+          "evidence": [
+            {
+              "snippetId": "snip-72731fc466a3",
+              "startLine": 122,
+              "endLine": 127,
+              "quote": "func percentOf(part, total int) float64 {\n\tif total \u003c= 0 {\n\t\treturn 0\n\t}\n\treturn float64(part) / float64(total) * 100\n}"
+            }
+          ]
+        },
+        {
+          "text": "CountWorkspaceChars 返回错误时，ComputeCommentStats 直接返回 nil、0 和该错误，不继续统计。",
+          "evidence": [
+            {
+              "snippetId": "snip-6e0972b16dd3",
+              "startLine": 137,
+              "endLine": 140,
+              "quote": "\ttotal, err := CountWorkspaceChars(root)\n\tif err != nil {\n\t\treturn nil, 0, err\n\t}"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "fresh 且 implements 片段过滤、按注释并集去重、非空白字符统计、包含/独占/公共关系及百分比算法均有代码证据；函数注释明确分母是工作区源码全部非空白字符总数；但描述未提及非法或不可读片段静默跳过、total\u003c=0 时百分比返回 0、工作区统计出错时上抛错误，判为 partial。",
+      "createdAt": "2026-12-31T06:12:38.5541638Z"
+    },
+    {
+      "id": "rev-31fd18162079",
+      "direction": "down",
+      "logicId": "ann-25ddf88a3ab3",
+      "logicHash": "06c9e87c9f5862da7a33ad2dd09ed83f769cbd9aed27274b4c20424332b85642",
+      "targets": [
+        {
+          "snippetId": "snip-382247723687",
+          "codeHash": "f1626688a8cfe0bf30a3f71e7148813c4eb06ad8aef4558407e61686e26a112a"
+        },
+        {
+          "snippetId": "snip-388f6631423f",
+          "codeHash": "26be3cd00e9ad84c0c37ee26c2d1d68b69bbd2347cc3e7cf965c63b004f90a14"
+        },
+        {
+          "snippetId": "snip-3d1f4ecadbed",
+          "codeHash": "17fcb92c12a1f45c4985d2838511df40249949ea436dbcbc203a5eae48c02a41"
+        },
+        {
+          "snippetId": "snip-4576226a4c46",
+          "codeHash": "ba8ee784448b942f1affc6743e01ece0fa0364d3e043077f3f4ddc3c867cd165"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "统计区域由 el('stats') 渲染，显示“代码逻辑”数量，值为 total。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 825,
+              "endLine": 826,
+              "quote": "  el('stats').innerHTML = [\n    `\u003cspan class=\"stat\"\u003e代码逻辑 \u003cb\u003e${total}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "统计区域显示“代码片段”数量，取 state.data.snippets.length。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 827,
+              "endLine": 827,
+              "quote": "    `\u003cspan class=\"stat\"\u003e代码片段 \u003cb\u003e${state.data.snippets.length}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "统计区域显示“业务注释”数量，取 (state.data.comments || []).length，comments 缺失时按空数组计为 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 828,
+              "endLine": 828,
+              "quote": "    `\u003cspan class=\"stat\"\u003e业务注释 \u003cb\u003e${(state.data.comments || []).length}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "统计区域显示“片段过期”数量，值为 staleSnippets。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 829,
+              "endLine": 829,
+              "quote": "    `\u003cspan class=\"stat\"\u003e片段过期 \u003cb\u003e${staleSnippets}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "统计区域显示“已评审”数量，值为 reviewed。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 830,
+              "endLine": 830,
+              "quote": "    `\u003cspan class=\"stat\"\u003e已评审 \u003cb\u003e${reviewed}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "统计区域显示“待复核”数量，值为 staleReviews。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 831,
+              "endLine": 831,
+              "quote": "    `\u003cspan class=\"stat\"\u003e待复核 \u003cb\u003e${staleReviews}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "样式为正常、警告、错误三种状态分别定义了不同颜色变量（--ok、--warn、--danger 及对应的柔和背景色）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-3d1f4ecadbed",
+              "startLine": 19,
+              "endLine": 24,
+              "quote": "      --danger: #b42318;\n      --ok: #0e8f6e;\n      --warn: #b45309;\n      --warn-soft: #fff4e5;\n      --danger-soft: #fdecea;\n      --ok-soft: #e7f7f1;"
+            },
+            {
+              "snippetId": "snip-388f6631423f",
+              "startLine": 176,
+              "endLine": 178,
+              "quote": "    .tag.ok { border-color: transparent; color: var(--ok); background: var(--ok-soft); }\n    .tag.warn { border-color: transparent; color: var(--warn); background: var(--warn-soft); }\n    .tag.bad { border-color: transparent; color: var(--danger); background: var(--danger-soft); }"
+            }
+          ]
+        },
+        {
+          "text": "标签样式 .tag.ok、.tag.warn、.tag.bad 分别用正常、警告、错误色及其柔和背景着色。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-388f6631423f",
+              "startLine": 176,
+              "endLine": 178,
+              "quote": "    .tag.ok { border-color: transparent; color: var(--ok); background: var(--ok-soft); }\n    .tag.warn { border-color: transparent; color: var(--warn); background: var(--warn-soft); }\n    .tag.bad { border-color: transparent; color: var(--danger); background: var(--danger-soft); }"
+            }
+          ]
+        },
+        {
+          "text": "页面为只读展示，不提供写入类操作入口。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "页面顶部说明 AI 用户通过 CLI 或评审 API 写入数据。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "列表按文件位置对代码逻辑排序。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "列表显示逻辑、片段数量、评审状态和过期提示。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "详情展示逻辑描述。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "详情展示片段漂移状态。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "详情展示真实代码内容。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "详情展示断言及其证据。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "详情展示待复核原因。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "搜索能够匹配代码逻辑、文件路径和代码内容。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "顶部统计区在描述列出的六项之外还额外显示“未评审”数量，值为 total - reviewed - staleReviews。",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 832,
+              "endLine": 832,
+              "quote": "    `\u003cspan class=\"stat\"\u003e未评审 \u003cb\u003e${total - reviewed - staleReviews}\u003c/b\u003e\u003c/span\u003e`"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "统计区域六项数量的渲染以及正常/警告/错误颜色和标签样式有代码证据支持；但只读展示、顶部写入说明、列表排序与字段、详情各区块（描述、漂移状态、真实代码、断言证据、待复核原因）和搜索匹配在片段中均无对应实现代码，证据不足；此外统计区还额外渲染了描述未提及的“未评审”数量。",
+      "createdAt": "2026-12-31T06:12:38.609671Z"
+    },
+    {
+      "id": "rev-b92cb1f6600c",
+      "direction": "down",
+      "logicId": "ann-7f7af03674e0",
+      "logicHash": "fd32c6d436931d8b8437ec8f88f8cc1de405a5f05f91702f88d7473ede1debd3",
+      "targets": [
+        {
+          "snippetId": "snip-e314014ef44f",
+          "codeHash": "7a27dbd64bdd96664ced23ce996d4de36b7629e7cc4f2b47928efa8e8ae9d0e7"
+        },
+        {
+          "snippetId": "snip-f1fa8720c91a",
+          "codeHash": "810752244584638eb854d60a26879b378f8b011ef5750ff425351cc80d847dcd"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "该接口只支持 GET；非 GET 请求返回 405，并在 error 字段返回“只支持 GET”。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 60,
+              "endLine": 63,
+              "quote": "\t\tif r.Method != http.MethodGet {\n\t\t\twriteJSON(w, http.StatusMethodNotAllowed, map[string]string{\"error\": \"只支持 GET\"})\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 annotations.Load(root) 从本地读取代码逻辑，并在响应的 annotations 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 23,
+              "endLine": 23,
+              "quote": "\tAnnotations   []annotations.Annotation `json:\"annotations\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 64,
+              "endLine": 64,
+              "quote": "\t\tdoc, err := annotations.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 96,
+              "endLine": 96,
+              "quote": "\t\t\tAnnotations:   doc.Annotations,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 snippets.Load(root) 读取代码片段，并在响应的 snippets 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 24,
+              "endLine": 24,
+              "quote": "\tSnippets      []snippets.Snippet       `json:\"snippets\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 73,
+              "endLine": 73,
+              "quote": "\t\tsnippetDoc, err := snippets.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 97,
+              "endLine": 97,
+              "quote": "\t\t\tSnippets:      snippetDoc.Snippets,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 reviews.ListStates(root, \"\") 读取语义评审状态，并在响应的 reviews 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 25,
+              "endLine": 25,
+              "quote": "\tReviews       []reviews.State          `json:\"reviews\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 78,
+              "endLine": 78,
+              "quote": "\t\treviewStates, err := reviews.ListStates(root, \"\")"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 98,
+              "endLine": 98,
+              "quote": "\t\t\tReviews:       reviewStates,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求通过 snippets.CheckSnippets(root, snippetDoc.Snippets) 计算片段的漂移检查结果，并在响应的 checks 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 26,
+              "endLine": 26,
+              "quote": "\tChecks        []snippets.Check         `json:\"checks\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 88,
+              "endLine": 88,
+              "quote": "\t\tchecks := snippets.CheckSnippets(root, snippetDoc.Snippets)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 99,
+              "endLine": 99,
+              "quote": "\t\t\tChecks:        checks,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 comments.Load(root) 读取业务注释，并在响应的 comments 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 27,
+              "endLine": 27,
+              "quote": "\tComments      []comments.Annotation    `json:\"comments\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 83,
+              "endLine": 83,
+              "quote": "\t\tcommentDoc, err := comments.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 100,
+              "endLine": 100,
+              "quote": "\t\t\tComments:      commentDoc.Comments,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求按当前工作区 root 调用 ComputeCommentStats 实时计算每条注释的实现字符统计和全库源码非空白字符总数，并分别经 commentStats、codeCharTotal 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 28,
+              "endLine": 29,
+              "quote": "\tCommentStats  []CommentStat            `json:\"commentStats\"`\n\tCodeCharTotal int                      `json:\"codeCharTotal\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 89,
+              "endLine": 89,
+              "quote": "\t\tcommentStats, codeCharTotal, err := ComputeCommentStats(root, commentDoc.Comments, snippetDoc.Snippets, checks)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 101,
+              "endLine": 102,
+              "quote": "\t\t\tCommentStats:  commentStats,\n\t\t\tCodeCharTotal: codeCharTotal,"
+            }
+          ]
+        },
+        {
+          "text": "响应包含 generatedAt 字段，值为本次处理时生成的当前 UTC 时间（RFC3339Nano 格式）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 22,
+              "endLine": 22,
+              "quote": "\tGeneratedAt   string                   `json:\"generatedAt\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 95,
+              "endLine": 95,
+              "quote": "\t\t\tGeneratedAt:   time.Now().UTC().Format(time.RFC3339Nano),"
+            }
+          ]
+        },
+        {
+          "text": "数据加载或统计计算出错时，写入包含 error 消息字符串的 JSON 错误响应。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 65,
+              "endLine": 72,
+              "quote": "\t\tif err != nil {\n\t\t\tstatus := http.StatusInternalServerError\n\t\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\t\tstatus = http.StatusNotFound\n\t\t\t}\n\t\t\twriteJSON(w, status, map[string]string{\"error\": err.Error()})\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 74,
+              "endLine": 76,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 79,
+              "endLine": 81,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 84,
+              "endLine": 86,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 90,
+              "endLine": 93,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "注释文件不存在时，业务注释按空列表返回。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "代码逻辑尚未初始化（annotations.ErrNotInitialized）时返回 404，其余加载或计算错误返回 500。",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 66,
+              "endLine": 69,
+              "quote": "\t\t\tstatus := http.StatusInternalServerError\n\t\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\t\tstatus = http.StatusNotFound\n\t\t\t}"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 74,
+              "endLine": 76,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "GET-only 限制、四类数据读取、checks 计算、实时注释统计与源码字符总数、generatedAt 及错误响应均有代码支持；但“注释文件不存在时按空列表返回”依赖 comments.Load 的内部实现，片段只展示了加载调用及出错返回 500，无法确认；另外 annotations 未初始化时用 404 与其他错误 500 区分的行为未写入描述。",
+      "createdAt": "2026-12-31T06:12:38.6640403Z"
+    },
+    {
+      "id": "rev-626f32aa9b36",
+      "direction": "down",
+      "logicId": "ann-d27f127552cc",
+      "logicHash": "2440df8d0d9a9f43adbaf07fce5d8643ceabbd617ff23092725365a43e859434",
+      "targets": [
+        {
+          "snippetId": "snip-8061a8b62480",
+          "codeHash": "40ce5f1fb7e233e85003b1a487ae3a66ac5fe851eee43a620c6cbd68f8041f3e"
+        },
+        {
+          "snippetId": "snip-8272a2cda467",
+          "codeHash": "fec4d6288a0a9601e2b89afa3bc3d230523d1255afbb9b1bc413ec26af8bcba8"
+        },
+        {
+          "snippetId": "snip-8c410b63e34d",
+          "codeHash": "0cb0c912490558fd2144462f4e5b5b2c438b7340b4c2500ba5752f5c7ead041e"
+        },
+        {
+          "snippetId": "snip-a6a826f6c368",
+          "codeHash": "9ca8287c7510cdca1bfd5d0fc3e8c3d0f8bb0910834bb4f2635b2870e3a4df98"
+        },
+        {
+          "snippetId": "snip-bb020e0bd95b",
+          "codeHash": "70d16f1add765af5a7534847cf6b584f9f1b207814a3e8f859af279bf8de3cd6"
+        },
+        {
+          "snippetId": "snip-c776e67c974f",
+          "codeHash": "18b0cb831501234d2286d8b97c2388d8559d3744de212a63544598ced4ed6020"
+        },
+        {
+          "snippetId": "snip-ea758b8a435a",
+          "codeHash": "70b5412094924df80d866b8dfc0e55462155147469944eee197c81e552849f93"
+        },
+        {
+          "snippetId": "snip-f94a2e82c883",
+          "codeHash": "4c1f16282c822373143a39830bf53b7d2f712660aec216a32164ffe19070971a"
+        },
+        {
+          "snippetId": "snip-fbeca1c82148",
+          "codeHash": "3e76548131d8f5e87bcc4adeaf548f35e7500916da8e40542aa9d654d34d4e61"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "测试覆盖命令行初始化：init 成功后退出码为 0，输出包含 annotations.json。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 24,
+              "endLine": 28,
+              "quote": "func TestCLIInitAddListJSON(t *testing.T) {\n\tt.Chdir(t.TempDir())\n\tif code, out, errOut := run(t, \"\", \"init\"); code != 0 || !strings.Contains(out, \"annotations.json\") || errOut != \"\" {\n\t\tt.Fatalf(\"init failed: %d %q %q\", code, out, errOut)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖命令行新增（annotate add）：可通过 --title/--body 或 --from-json 标准输入添加代码逻辑，返回 ann- 前缀且 Kind 为 logic 的记录。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 29,
+              "endLine": 57,
+              "quote": "\tcode, out, errOut := run(t, \"\",\n\t\t\"annotate\", \"add\",\n\t\t\"--title\", \"校验订单金额\", \"--body\", \"金额不大于零时返回失败。\", \"--json\",\n\t)\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"add failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar added addResult\n\tif err := json.Unmarshal([]byte(out), \u0026added); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !added.OK || added.Logic == nil || !strings.HasPrefix(added.Logic.ID, \"ann-\") ||\n\t\tadded.Logic.Kind != \"logic\" {\n\t\tt.Fatalf(\"unexpected add result: %#v\", added)\n\t}\n\n\tstdin := `{\"title\":\"返回判断结果\",\"statement\":\"金额大于零时返回 true，否则返回 false。\"}`\n\tcode, out, errOut = run(t, stdin, \"annotate\", \"add\", \"--from-json\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"from-json add failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar second addResult\n\tif err := json.Unmarshal([]byte(out), \u0026second); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif second.Logic == nil || second.Logic.Kind != \"logic\" ||\n\t\tsecond.Logic.Statement != \"金额大于零时返回 true，否则返回 false。\" {\n\t\tt.Fatalf(\"unexpected second logic: %#v\", second)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖命令行修改（annotate update）：按 ID 更新标题与描述后返回同一 ID，CreatedAt 不变、UpdatedAt 刷新。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 271,
+              "endLine": 285,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"annotate\", \"update\", \"--id\", added.Logic.ID,\n\t\t\"--title\", \"校验订单金额\", \"--body\", \"金额小于等于零时返回 false，否则返回 true。\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"update failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar updated addResult\n\tif err := json.Unmarshal([]byte(out), \u0026updated); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif updated.Logic == nil || updated.Logic.ID != added.Logic.ID ||\n\t\tupdated.Logic.Title != \"校验订单金额\" ||\n\t\tupdated.Logic.CreatedAt != added.Logic.CreatedAt ||\n\t\tupdated.Logic.UpdatedAt == added.Logic.UpdatedAt {\n\t\tt.Fatalf(\"unexpected updated logic: %#v\", updated)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖命令行查询（annotate list）：JSON 输出包含注解与片段数量，文本输出显示代码逻辑列表。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 59,
+              "endLine": 82,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"annotate\", \"list\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"list failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar listed listResult\n\tif err := json.Unmarshal([]byte(out), \u0026listed); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif listed.SchemaVersion != annotations.SchemaVersion || len(listed.Annotations) != 2 || len(listed.Snippets) != 0 {\n\t\tt.Fatalf(\"unexpected document: %#v\", listed)\n\t}\n\tfor _, logic := range listed.Annotations {\n\t\tif logic.Kind != \"logic\" || logic.Title == \"\" || logic.Statement == \"\" {\n\t\t\tt.Fatalf(\"unexpected logic: %#v\", logic)\n\t\t}\n\t}\n\n\tcode, out, errOut = run(t, \"\", \"annotate\", \"list\")\n\tif code != 0 || !strings.Contains(out, \"代码逻辑（2 条，代码片段 0 个）\") ||\n\t\t!strings.Contains(out, \"[代码逻辑]\") ||\n\t\tstrings.Contains(out, \"└─\") || strings.Contains(out, \"功能\") || strings.Contains(out, \"业务注释\") ||\n\t\terrOut != \"\" {\n\t\tt.Fatalf(\"human list unexpected: %d %q %q\", code, out, errOut)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖 record：按文件路径与起止行记录代码片段并关联到代码逻辑，返回新片段及其关联信息。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 159,
+              "endLine": 178,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"record\", \"--logic\", logicID,\n\t\t\"--file\", \"src/order.go\", \"--start\", \"3\", \"--end\", \"5\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"record failed: %d %s %s\", code, out, errOut)\n\t}\n\tvar recorded recordResult\n\tif err := json.Unmarshal([]byte(out), \u0026recorded); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !recorded.OK || !recorded.Created || recorded.Snippet == nil ||\n\t\trecorded.Snippet.FilePath != \"src/order.go\" || recorded.Snippet.Language != \"go\" ||\n\t\trecorded.Snippet.StartLine != 3 || recorded.Snippet.EndLine != 5 ||\n\t\t!strings.Contains(recorded.Snippet.CodeText, \"func validate\") ||\n\t\t!strings.Contains(recorded.Snippet.CodeText, \"amount \u003e 0\") ||\n\t\tlen(recorded.AddedLogics) != 1 || recorded.AddedLogics[0].LogicID != logicID {\n\t\tt.Fatalf(\"unexpected record result: %#v\", recorded)\n\t}\n\tif len(recorded.Snippet.Logics) != 1 || recorded.Snippet.Logics[0].LogicID != logicID {\n\t\tt.Fatalf(\"unexpected snippet links: %#v\", recorded.Snippet)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖 check：仓库无变化时返回 Fresh=1、Changed=0，代码变化后能检测到漂移。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 326,
+              "endLine": 357,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"check\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"fresh check failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar checked checkResult\n\tif err := json.Unmarshal([]byte(out), \u0026checked); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !checked.OK || checked.Total != 1 || checked.Fresh != 1 || checked.Changed != 0 ||\n\t\tchecked.GeneratedAt == \"\" || len(checked.Checks) != 1 {\n\t\tt.Fatalf(\"unexpected fresh check: %#v\", checked)\n\t}\n\n\tif err := os.WriteFile(target, []byte(\"package order\\n\\nfunc validate(x int) bool {\\n\\treturn x \u003e= 0\\n}\\n\"), 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tcode, out, errOut = run(t, \"\", \"check\")\n\tif code != 1 || !strings.Contains(out, \"变化 1\") || !strings.Contains(out, \"[changed]\") {\n\t\tt.Fatalf(\"drift text check unexpected: %d %q %q\", code, out, errOut)\n\t}\n\tcode, out, errOut = run(t, \"\", \"check\", \"--json\")\n\tif code != 1 {\n\t\tt.Fatalf(\"drift json exit = %d, want 1: %q\", code, errOut)\n\t}\n\tchecked = checkResult{}\n\tif err := json.Unmarshal([]byte(out), \u0026checked); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !checked.OK || checked.Fresh != 0 || checked.Changed != 1 ||\n\t\tlen(checked.Checks) != 1 || checked.Checks[0].Status != \"changed\" {\n\t\tt.Fatalf(\"unexpected drift check: %#v\", checked)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖 review：可输出 prompt、提交评审并得到 consistent 结论与 .dieci/reviews.json 路径、按逻辑列出评审。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 386,
+              "endLine": 442,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"review\", \"prompt\", \"--logic\", added.Logic.ID)\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"prompt failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar promptResult reviewPromptResult\n\tif err := json.Unmarshal([]byte(out), \u0026promptResult); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !promptResult.OK || promptResult.Prompt == nil || len(promptResult.Prompt.Snippets) != 1 {\n\t\tt.Fatalf(\"unexpected prompt: %#v\", promptResult)\n\t}\n\tprompt := promptResult.Prompt\n\tevidenceLine := prompt.Snippets[0].StartLine + 1\n\tinput := reviews.Input{\n\t\tDirection: prompt.Direction,\n\t\tLogicID:   prompt.Logic.ID,\n\t\tLogicHash: prompt.Logic.LogicHash,\n\t\tTargets: []reviews.Target{{\n\t\t\tSnippetID: prompt.Snippets[0].SnippetID, CodeHash: prompt.Snippets[0].CodeHash,\n\t\t}},\n\t\tReviewer: reviews.Reviewer{Type: reviews.ReviewerAI, Name: \"cli-test\"},\n\t\tClaims: []reviews.ClaimInput{{\n\t\t\tText: \"金额大于零时返回 true。\", Status: reviews.ClaimSupported,\n\t\t\tEvidence: []reviews.EvidenceInput{{\n\t\t\t\tSnippetID: prompt.Snippets[0].SnippetID, StartLine: evidenceLine, EndLine: evidenceLine,\n\t\t\t}},\n\t\t}},\n\t}\n\treviewJSON, err := json.Marshal(input)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tcode, out, errOut = run(t, string(reviewJSON), \"review\", \"add\", \"--from-json\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"review add failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar addedReview reviewAddResult\n\tif err := json.Unmarshal([]byte(out), \u0026addedReview); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !addedReview.OK || addedReview.Review == nil || addedReview.Review.Verdict != reviews.VerdictConsistent ||\n\t\taddedReview.Path != \".dieci/reviews.json\" {\n\t\tt.Fatalf(\"unexpected review add result: %#v\", addedReview)\n\t}\n\n\tcode, out, errOut = run(t, \"\", \"review\", \"list\", \"--logic\", added.Logic.ID, \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"review list failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar listed reviewListResult\n\tif err := json.Unmarshal([]byte(out), \u0026listed); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !listed.OK || listed.Total != 1 || listed.Valid != 1 || listed.Stale != 0 ||\n\t\tlen(listed.Reviews) != 1 || !listed.Reviews[0].Valid {\n\t\tt.Fatalf(\"unexpected review list: %#v\", listed)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖 verify：干净仓库通过，未记录的变更行导致 verify 失败（退出码 1）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 485,
+              "endLine": 516,
+              "quote": "\tcode, out, errOut := run(t, \"\", \"verify\", \"--base\", \"HEAD\", \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"clean verify failed: %d %q %q\", code, out, errOut)\n\t}\n\tvar result verify.Result\n\tif err := json.Unmarshal([]byte(out), \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !result.OK || result.ChangedFiles != 0 || len(result.Violations) != 0 {\n\t\tt.Fatalf(\"unexpected clean verify result: %#v\", result)\n\t}\n\n\tif err := os.MkdirAll(\"src\", 0o755); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif err := os.WriteFile(filepath.Join(\"src\", \"order.go\"), []byte(\"package order\\n\"), 0o644); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tgit(\"add\", \"-A\")\n\tgit(\"commit\", \"-q\", \"-m\", \"unrecorded code\")\n\tcode, out, errOut = run(t, \"\", \"verify\", \"--base\", \"HEAD~1\", \"--json\")\n\tif code != 1 {\n\t\tt.Fatalf(\"unrecorded verify exit = %d, want 1: %q\", code, errOut)\n\t}\n\tresult = verify.Result{}\n\tif err := json.Unmarshal([]byte(out), \u0026result); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif result.OK || result.ChangedFiles != 1 || len(result.Violations) == 0 ||\n\t\tresult.Violations[0].Condition != verify.ConditionChangedLinesUncovered {\n\t\tt.Fatalf(\"unexpected failure result: %#v\", result)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖只读接口：GET /api/data 返回 200 且 Cache-Control 为 no-store，重复请求结果不变且不修改 comments.json。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-a6a826f6c368",
+              "startLine": 99,
+              "endLine": 121,
+              "quote": "\tresponse, err = http.Get(server.URL + \"/api/data\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tvar data payload\n\tif err := json.NewDecoder(response.Body).Decode(\u0026data); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tresponse.Body.Close()\n\tif response.StatusCode != 200 || response.Header.Get(\"Cache-Control\") != \"no-store\" {\n\t\tt.Fatalf(\"unexpected API response: %d %s\", response.StatusCode, response.Header.Get(\"Cache-Control\"))\n\t}\n\tif len(data.Annotations) != 1 || len(data.Snippets) != 1 ||\n\t\tdata.Snippets[0].FilePath != \"src/order.go\" ||\n\t\tlen(data.Snippets[0].Logics) != 1 ||\n\t\tdata.Snippets[0].Logics[0].LogicID != logic.ID ||\n\t\t!strings.Contains(data.Snippets[0].CodeText, \"amount \u003c= 0\") ||\n\t\tlen(data.Checks) != 1 || data.Checks[0].Status != snippets.CheckFresh ||\n\t\tlen(data.Reviews) != 1 || !data.Reviews[0].Valid ||\n\t\tdata.Reviews[0].Verdict != reviews.VerdictConsistent ||\n\t\tlen(data.Comments) != 0 || len(data.CommentStats) != 0 || data.CodeCharTotal \u003c= 0 {\n\t\tt.Fatalf(\"unexpected API data: %#v\", data)\n\t}"
+            },
+            {
+              "snippetId": "snip-fbeca1c82148",
+              "startLine": 273,
+              "endLine": 296,
+              "quote": "\tsecond := fetch()\n\tif len(second.Comments) != len(first.Comments) ||\n\t\tlen(second.CommentStats) != len(first.CommentStats) ||\n\t\tsecond.CodeCharTotal != first.CodeCharTotal {\n\t\tt.Fatalf(\"repeated requests changed stats: %#v\", second)\n\t}\n\tfor i := range first.Comments {\n\t\tif first.Comments[i].ID != second.Comments[i].ID ||\n\t\t\tfirst.CommentStats[i] != second.CommentStats[i] {\n\t\t\tt.Fatalf(\"comment stats changed between reads: %#v vs %#v\", first.CommentStats, second.CommentStats)\n\t\t}\n\t}\n\tstoreAfter, err := os.ReadFile(comments.StorePath(root))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(storeAfter) != string(storeBefore) {\n\t\tt.Fatalf(\"read-only stats request modified comments.json\")\n\t}\n\tfor _, marker := range []string{\"Percent\", \"percent\", \"includedChars\", \"exclusiveChars\", \"commentStats\", \"codeCharTotal\"} {\n\t\tif strings.Contains(string(storeAfter), marker) {\n\t\t\tt.Fatalf(\"comments.json must not persist computed stats: found %q\", marker)\n\t\t}\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖漂移状态输出：check 文本输出包含“变化 1”和“[changed]”，JSON 输出 Fresh=0、Changed=1 且片段状态为 changed，退出码为 1。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 342,
+              "endLine": 357,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"check\")\n\tif code != 1 || !strings.Contains(out, \"变化 1\") || !strings.Contains(out, \"[changed]\") {\n\t\tt.Fatalf(\"drift text check unexpected: %d %q %q\", code, out, errOut)\n\t}\n\tcode, out, errOut = run(t, \"\", \"check\", \"--json\")\n\tif code != 1 {\n\t\tt.Fatalf(\"drift json exit = %d, want 1: %q\", code, errOut)\n\t}\n\tchecked = checkResult{}\n\tif err := json.Unmarshal([]byte(out), \u0026checked); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif !checked.OK || checked.Fresh != 0 || checked.Changed != 1 ||\n\t\tlen(checked.Checks) != 1 || checked.Checks[0].Status != \"changed\" {\n\t\tt.Fatalf(\"unexpected drift check: %#v\", checked)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖评审状态输出：逻辑描述更新后 review list 显示 Valid=0、Stale=1，失效原因包含“代码逻辑描述已变化”。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 444,
+              "endLine": 460,
+              "quote": "\tcode, out, errOut = run(t, \"\", \"annotate\", \"update\", \"--id\", added.Logic.ID,\n\t\t\"--title\", \"校验订单金额\", \"--body\", \"金额小于等于零时返回 false，否则返回 true。\", \"--json\")\n\tif code != 0 {\n\t\tt.Fatalf(\"update failed: %s\", errOut)\n\t}\n\tcode, out, errOut = run(t, \"\", \"review\", \"list\", \"--logic\", added.Logic.ID, \"--json\")\n\tif code != 0 || errOut != \"\" {\n\t\tt.Fatalf(\"review list after update failed: %d %q %q\", code, out, errOut)\n\t}\n\tlisted = reviewListResult{}\n\tif err := json.Unmarshal([]byte(out), \u0026listed); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif listed.Valid != 0 || listed.Stale != 1 || len(listed.Reviews) != 1 ||\n\t\tlisted.Reviews[0].Valid || !strings.Contains(strings.Join(listed.Reviews[0].Reasons, \"；\"), \"代码逻辑描述已变化\") {\n\t\tt.Fatalf(\"update did not stale the review: %#v\", listed)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖业务注释实现字符占比：按注释返回 IncludedChars、ExclusiveChars、CommonChars 及对应百分比。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-fbeca1c82148",
+              "startLine": 243,
+              "endLine": 255,
+              "quote": "\tif len(first.Comments) != 2 || len(first.CommentStats) != 2 || first.CodeCharTotal != 14 {\n\t\tt.Fatalf(\"unexpected comment payload: %#v\", first)\n\t}\n\tbyComment := commentStatsByID(t, first.CommentStats)\n\tstatFirst := byComment[firstComment.ID]\n\tstatSecond := byComment[secondComment.ID]\n\tif statFirst.IncludedChars != 9 || statFirst.ExclusiveChars != 5 || statFirst.CommonChars != 4 ||\n\t\tstatSecond.IncludedChars != 4 || statSecond.ExclusiveChars != 0 || statSecond.CommonChars != 4 {\n\t\tt.Fatalf(\"unexpected comment stats: %#v %#v\", statFirst, statSecond)\n\t}\n\tif statFirst.IncludedPercent == statFirst.ExclusivePercent || statFirst.ExclusivePercent \u003c= 0 {\n\t\tt.Fatalf(\"toggle needs both inclusive and exclusive percents: %#v\", statFirst)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖非空白字符计数：CountNonSpaceRunes 按 rune 统计非空白字符，普通空白与 Unicode 空格不计入，空串结果为 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 66,
+              "endLine": 82,
+              "quote": "func TestCountNonSpaceRunes(t *testing.T) {\n\tcases := []struct {\n\t\tname string\n\t\ttext string\n\t\twant int\n\t}{\n\t\t{\"spaces tabs and newlines\", \" a\\tb\\nc\\r\\n\", 3},\n\t\t{\"chinese counts by rune\", \"中 文\\n测试\", 4},\n\t\t{\"unicode spaces are whitespace\", \"\\u00a0a\\u3000b\\u2003c\", 3},\n\t\t{\"empty\", \"\", 0},\n\t}\n\tfor _, tc := range cases {\n\t\tif got := CountNonSpaceRunes(tc.text); got != tc.want {\n\t\t\tt.Fatalf(\"%s: CountNonSpaceRunes(%q)=%d want=%d\", tc.name, tc.text, got, tc.want)\n\t\t}\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖全库分母与 verify 排除：CountWorkspaceChars 按 verify 的 exclude 配置排除目录和文件、跳过非文本内容，配置缺失时使用默认排除集合，并返回剩余文本的非空白字符总数。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 84,
+              "endLine": 132,
+              "quote": "func TestCountWorkspaceCharsHonorsVerifyExcludeAndSkipsNonText(t *testing.T) {\n\troot := t.TempDir()\n\tconfig := map[string]any{\n\t\t\"schemaVersion\":      1,\n\t\t\"exclude\":            []string{\".dieci/\", \"docs/\", \"assets/\", \"*.md\", \"skip.txt\"},\n\t\t\"requireReview\":      true,\n\t\t\"allowPartialReview\": true,\n\t}\n\traw, err := json.Marshal(config)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\twriteWorkspaceFile(t, root, \".dieci/verify.json\", raw)\n\twriteWorkspaceFile(t, root, \"src/a.go\", []byte(\"a b\\n\"))\n\twriteWorkspaceFile(t, root, \"src/zh.txt\", []byte(\"中 文\\n\"))\n\twriteWorkspaceFile(t, root, \"docs/readme.md\", []byte(\"ignored markdown\"))\n\twriteWorkspaceFile(t, root, \"assets/nested/x.go\", []byte(\"ignored asset\"))\n\twriteWorkspaceFile(t, root, \"skip.txt\", []byte(\"ignored explicit\"))\n\twriteWorkspaceFile(t, root, \"src/binary.dat\", []byte{'a', 0, 'b'})\n\twriteWorkspaceFile(t, root, \"src/invalid.txt\", []byte{0xff, 0xfe, 'a'})\n\twriteWorkspaceFile(t, root, \".git/config\", []byte(\"git metadata\"))\n\twriteWorkspaceFile(t, root, \".dieci/annotations.json\", []byte(`{\"ignored\":true}`))\n\n\ttotal, err := CountWorkspaceChars(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 4 {\n\t\tt.Fatalf(\"workspace chars=%d want=4\", total)\n\t}\n}\n\nfunc TestCountWorkspaceCharsUsesVerifyDefaultsWhenConfigMissing(t *testing.T) {\n\troot := t.TempDir()\n\twriteWorkspaceFile(t, root, \"src/a.go\", []byte(\"ab\"))\n\twriteWorkspaceFile(t, root, \"README.md\", []byte(\"ignored markdown\"))\n\twriteWorkspaceFile(t, root, \".dieci/annotations.json\", []byte(`{\"ignored\":true}`))\n\twriteWorkspaceFile(t, root, \"go.mod\", []byte(\"module ignored\"))\n\twriteWorkspaceFile(t, root, \"vendor/v.go\", []byte(\"ignored vendor\"))\n\twriteWorkspaceFile(t, root, \".git/HEAD\", []byte(\"ref: refs/heads/main\"))\n\n\ttotal, err := CountWorkspaceChars(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 2 {\n\t\tt.Fatalf(\"workspace chars=%d want=2\", total)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖重叠去重：同一逻辑对重叠行范围记录的多个 implements 片段只计一次字符。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 134,
+              "endLine": 169,
+              "quote": "func TestComputeCommentStatsDedupesOverlappingSnippetsAndFiltersRelation(t *testing.T) {\n\troot := t.TempDir()\n\tlogic := addStatsLogic(t, root, \"订单校验\")\n\taddStatsComment(t, root, logic.ID, \"金额必须大于零。\")\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"abcd\\nefgh\\nij\\n\"))\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 2, \"implements\")\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 1, \"implements\")\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 3, 3, \"supports\")\n\n\tdoc, err := snippets.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tcommentDoc, err := comments.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tchecks := snippets.CheckSnippets(root, doc.Snippets)\n\tstats, total, err := ComputeCommentStats(root, commentDoc.Comments, doc.Snippets, checks)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 10 {\n\t\tt.Fatalf(\"total chars=%d want=10\", total)\n\t}\n\tif len(stats) != 1 {\n\t\tt.Fatalf(\"stats len=%d want=1\", len(stats))\n\t}\n\tstat := stats[0]\n\tif stat.IncludedChars != 8 || stat.ExclusiveChars != 8 || stat.CommonChars != 0 {\n\t\tt.Fatalf(\"overlap dedupe/relation filter failed: %#v\", stat)\n\t}\n\tif stat.IncludedPercent != 80 || stat.ExclusivePercent != 80 {\n\t\tt.Fatalf(\"unexpected percents: %#v\", stat)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖公共/独占统计：多条注释覆盖同一代码时按重叠情况分别计算 IncludedChars、ExclusiveChars、CommonChars 与百分比。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 171,
+              "endLine": 208,
+              "quote": "func TestComputeCommentStatsComputesCommonAndExclusiveAcrossComments(t *testing.T) {\n\troot := t.TempDir()\n\tfirstLogic := addStatsLogic(t, root, \"第一条逻辑\")\n\tsecondLogic := addStatsLogic(t, root, \"第二条逻辑\")\n\tfirstComment := addStatsComment(t, root, firstLogic.ID, \"覆盖两行。\")\n\tsecondComment := addStatsComment(t, root, secondLogic.ID, \"只覆盖第二行。\")\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"abcd\\nefgh\\n\"))\n\trecordStatsSnippet(t, root, firstLogic.ID, \"src/code.go\", 1, 2, \"implements\")\n\trecordStatsSnippet(t, root, secondLogic.ID, \"src/code.go\", 2, 2, \"implements\")\n\n\tdoc, err := snippets.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tcommentDoc, err := comments.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tchecks := snippets.CheckSnippets(root, doc.Snippets)\n\tstats, total, err := ComputeCommentStats(root, commentDoc.Comments, doc.Snippets, checks)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 8 {\n\t\tt.Fatalf(\"total chars=%d want=8\", total)\n\t}\n\tbyID := commentStatsByID(t, stats)\n\tfirst := byID[firstComment.ID]\n\tsecond := byID[secondComment.ID]\n\tif first.IncludedChars != 8 || first.ExclusiveChars != 4 || first.CommonChars != 4 ||\n\t\tfirst.IncludedPercent != 100 || first.ExclusivePercent != 50 {\n\t\tt.Fatalf(\"unexpected first comment stats: %#v\", first)\n\t}\n\tif second.IncludedChars != 4 || second.ExclusiveChars != 0 || second.CommonChars != 4 ||\n\t\tsecond.IncludedPercent != 50 || second.ExclusivePercent != 0 {\n\t\tt.Fatalf(\"unexpected second comment stats: %#v\", second)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖过期片段过滤：状态为 moved/changed 的片段不计入注释覆盖，没有 fresh implements 片段时覆盖字符与占比为 0。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 240,
+              "endLine": 292,
+              "quote": "func TestComputeCommentStatsIgnoresMovedAndChangedSnippets(t *testing.T) {\n\troot := t.TempDir()\n\tlogic := addStatsLogic(t, root, \"会移动的代码\")\n\taddStatsComment(t, root, logic.ID, \"只统计当前片段。\")\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"abcd\\n\"))\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 1, \"implements\")\n\n\t// 原片段内容移动到第 2 行，状态为 moved；只计入新采集到第 1 行的 fresh 片段。\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"ABCD\\nabcd\\n\"))\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 1, \"implements\")\n\tdoc, err := snippets.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tcommentDoc, err := comments.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tchecks := snippets.CheckSnippets(root, doc.Snippets)\n\tstatuses := map[string]snippets.CheckStatus{}\n\tfor _, check := range checks {\n\t\tstatuses[check.SnippetID] = check.Status\n\t}\n\tif len(checks) != 2 || statuses[checks[0].SnippetID] != snippets.CheckMoved ||\n\t\tstatuses[checks[1].SnippetID] != snippets.CheckFresh {\n\t\tt.Fatalf(\"unexpected snippet statuses: %#v\", checks)\n\t}\n\tstats, total, err := ComputeCommentStats(root, commentDoc.Comments, doc.Snippets, checks)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 8 || len(stats) != 1 || stats[0].IncludedChars != 4 ||\n\t\tstats[0].ExclusiveChars != 4 || stats[0].CommonChars != 0 {\n\t\tt.Fatalf(\"moved snippet should be excluded: total=%d stats=%#v\", total, stats)\n\t}\n\n\t// 新片段也发生变化后，没有任何 fresh implements 片段，覆盖为 0。\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"xxxx\\nabcd\\n\"))\n\tdoc, err = snippets.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tchecks = snippets.CheckSnippets(root, doc.Snippets)\n\tstats, total, err = ComputeCommentStats(root, commentDoc.Comments, doc.Snippets, checks)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif total != 8 || len(stats) != 1 || stats[0].IncludedChars != 0 ||\n\t\tstats[0].ExclusiveChars != 0 || stats[0].CommonChars != 0 ||\n\t\tstats[0].IncludedPercent != 0 || stats[0].ExclusivePercent != 0 {\n\t\tt.Fatalf(\"stale snippets should be excluded: total=%d stats=%#v\", total, stats)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖无注释文件：comments.json 缺失时返回空注释列表（非 nil），注释统计为空列表且总字符数仍按全库计算。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-bb020e0bd95b",
+              "startLine": 294,
+              "endLine": 315,
+              "quote": "func TestNoCommentsFileMeansEmptyListAndZeroStats(t *testing.T) {\n\troot := t.TempDir()\n\taddStatsLogic(t, root, \"没有注释的逻辑\")\n\twriteWorkspaceFile(t, root, \"src/code.go\", []byte(\"abcd\\n\"))\n\tif _, err := os.Stat(filepath.Join(root, \".dieci\", \"comments.json\")); !os.IsNotExist(err) {\n\t\tt.Fatalf(\"test setup unexpectedly has comments.json\")\n\t}\n\tcommentDoc, err := comments.Load(root)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif commentDoc.Comments == nil || len(commentDoc.Comments) != 0 {\n\t\tt.Fatalf(\"missing comments.json should be an empty list: %#v\", commentDoc.Comments)\n\t}\n\tstats, total, err := ComputeCommentStats(root, commentDoc.Comments, nil, nil)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif len(stats) != 0 || total != 4 {\n\t\tt.Fatalf(\"unexpected empty stats: len=%d total=%d\", len(stats), total)\n\t}\n}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖接口输出：/api/data 的 payload 包含注解、片段（含代码文本与逻辑关联）、检查、评审、注释与 CommentStats 及 CodeCharTotal。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-a6a826f6c368",
+              "startLine": 111,
+              "endLine": 119,
+              "quote": "\tif len(data.Annotations) != 1 || len(data.Snippets) != 1 ||\n\t\tdata.Snippets[0].FilePath != \"src/order.go\" ||\n\t\tlen(data.Snippets[0].Logics) != 1 ||\n\t\tdata.Snippets[0].Logics[0].LogicID != logic.ID ||\n\t\t!strings.Contains(data.Snippets[0].CodeText, \"amount \u003c= 0\") ||\n\t\tlen(data.Checks) != 1 || data.Checks[0].Status != snippets.CheckFresh ||\n\t\tlen(data.Reviews) != 1 || !data.Reviews[0].Valid ||\n\t\tdata.Reviews[0].Verdict != reviews.VerdictConsistent ||\n\t\tlen(data.Comments) != 0 || len(data.CommentStats) != 0 || data.CodeCharTotal \u003c= 0 {"
+            },
+            {
+              "snippetId": "snip-fbeca1c82148",
+              "startLine": 243,
+              "endLine": 245,
+              "quote": "\tif len(first.Comments) != 2 || len(first.CommentStats) != 2 || first.CodeCharTotal != 14 {\n\t\tt.Fatalf(\"unexpected comment payload: %#v\", first)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "测试覆盖去除公共开关的只读展示：页面包含“业务注释”“实现字符占比”“去除公共代码”及 removeCommon 开关，并断言“只影响当前选中的业务注释”。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-fbeca1c82148",
+              "startLine": 257,
+              "endLine": 271,
+              "quote": "\tresponse, err := http.Get(server.URL + \"/\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\thtml, _ := io.ReadAll(response.Body)\n\tresponse.Body.Close()\n\tpage := string(html)\n\tif response.StatusCode != http.StatusOK || !strings.Contains(page, \"业务注释\") ||\n\t\t!strings.Contains(page, \"实现字符占比\") ||\n\t\t!strings.Contains(page, \"去除公共代码\") ||\n\t\t!strings.Contains(page, \"id=\\\"removeCommon\\\"\") ||\n\t\t!strings.Contains(page, \"state.removeCommon = event.target.checked\") ||\n\t\t!strings.Contains(page, \"只影响当前选中的业务注释\") {\n\t\tt.Fatalf(\"comment page markers missing: %d\", response.StatusCode)\n\t}"
+            },
+            {
+              "snippetId": "snip-ea758b8a435a",
+              "startLine": 299,
+              "endLine": 316,
+              "quote": "func TestCommentToggleDefaultsToIncludedAndOnlyAffectsSelected(t *testing.T) {\n\tpage := string(indexHTML)\n\tmarkers := []string{\n\t\t\"removeCommon: false\",\n\t\t\"const exclusive = Boolean(state.removeCommon);\",\n\t\t`id=\"removeCommon\"${exclusive ? ' checked' : ''}`,\n\t\t\"state.removeCommon = event.target.checked;\",\n\t\t\"renderCommentDetail();\",\n\t\t\"fmtPercent(stat?.includedPercent || 0)\",\n\t\t\"只影响当前选中的业务注释\",\n\t\t\"if (state.selectedComment !== row.dataset.commentId) state.removeCommon = false;\",\n\t}\n\tfor _, marker := range markers {\n\t\tif !strings.Contains(page, marker) {\n\t\t\tt.Fatalf(\"comment toggle marker missing: %s\", marker)\n\t\t}\n\t}\n}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "CLI 参数校验与错误分支未被描述：非法或旧 kind 被拒绝且退出码为 1、非法添加不修改 annotations.json、--from-json 与显式参数混用失败、废弃 parentId 作为未知字段被拒绝、未知子命令退出码为 2；未初始化时列表命令退出码为 1；record 对不存在的代码逻辑、缺失文件、越界行范围均退出 1 并报错。",
+          "evidence": [
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 97,
+              "endLine": 121,
+              "quote": "\tcode, out, errOut := run(t, \"\", \"annotate\", \"add\", \"--kind\", \"goal\", \"--title\", \"x\", \"--body\", \"y\", \"--json\")\n\tif code != 1 || !strings.Contains(out, `\"ok\": false`) || !strings.Contains(errOut, \"kind 只能是\") {\n\t\tt.Fatalf(\"invalid kind unexpected: %d %q %q\", code, out, errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"annotate\", \"add\", \"--kind\", \"feature\", \"--title\", \"x\", \"--body\", \"y\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"kind 只能是\") {\n\t\tt.Fatalf(\"old feature kind unexpected: %d %q\", code, errOut)\n\t}\n\tafter, err := os.ReadFile(annotations.StorePath(\".\"))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif string(before) != string(after) {\n\t\tt.Fatal(\"invalid CLI add modified file\")\n\t}\n\tif code, _, _ := run(t, \"\", \"annotate\", \"add\", \"--from-json\", \"--title\", \"x\"); code != 1 {\n\t\tt.Fatalf(\"mixed from-json/flags should fail, got %d\", code)\n\t}\n\tif code, _, errOut := run(t, `{\"title\":\"x\",\"statement\":\"y\",\"parentId\":\"ann-old\"}`, \"annotate\", \"add\", \"--from-json\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"unknown field\") {\n\t\tt.Fatalf(\"obsolete parentId should be rejected: %d %q\", code, errOut)\n\t}\n\tif code, _, _ := run(t, \"\", \"annotate\", \"unknown\"); code != 2 {\n\t\tt.Fatalf(\"unknown subcommand should return 2, got %d\", code)\n\t}"
+            },
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 127,
+              "endLine": 133,
+              "quote": "func TestCLIListBeforeInitFails(t *testing.T) {\n\tt.Chdir(t.TempDir())\n\tcode, _, errOut := run(t, \"\", \"annotate\", \"list\")\n\tif code != 1 || !strings.Contains(errOut, \"请先运行 dieci init\") {\n\t\tt.Fatalf(\"unexpected: %d %q\", code, errOut)\n\t}\n}"
+            },
+            {
+              "snippetId": "snip-8061a8b62480",
+              "startLine": 240,
+              "endLine": 254,
+              "quote": "\tif code, _, errOut := run(t, \"\", \"record\", \"--logic\", \"ann-missing\",\n\t\t\"--file\", \"src/order.go\", \"--start\", \"3\", \"--end\", \"5\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"代码逻辑不存在\") {\n\t\tt.Fatalf(\"missing code logic unexpected: %d %q\", code, errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"record\", \"--logic\", logicID,\n\t\t\"--file\", \"missing.go\", \"--start\", \"1\", \"--end\", \"1\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"文件不存在\") {\n\t\tt.Fatalf(\"missing file unexpected: %d %q\", code, errOut)\n\t}\n\tif code, _, errOut := run(t, \"\", \"record\", \"--logic\", logicID,\n\t\t\"--file\", \"src/order.go\", \"--start\", \"1\", \"--end\", \"99\"); code != 1 ||\n\t\t!strings.Contains(errOut, \"行范围超出文件\") {\n\t\tt.Fatalf(\"out of range unexpected: %d %q\", code, errOut)\n\t}"
+            }
+          ]
+        },
+        {
+          "text": "业务注释覆盖只统计关系为 implements 的新鲜片段，关系为 supports 的片段即使覆盖代码也不计入。",
+          "evidence": [
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 139,
+              "endLine": 141,
+              "quote": "\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 2, \"implements\")\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 1, 1, \"implements\")\n\trecordStatsSnippet(t, root, logic.ID, \"src/code.go\", 3, 3, \"supports\")"
+            },
+            {
+              "snippetId": "snip-c776e67c974f",
+              "startLine": 163,
+              "endLine": 164,
+              "quote": "\tif stat.IncludedChars != 8 || stat.ExclusiveChars != 8 || stat.CommonChars != 0 {\n\t\tt.Fatalf(\"overlap dedupe/relation filter failed: %#v\", stat)"
+            }
+          ]
+        },
+        {
+          "text": "去除公共开关默认关闭（removeCommon: false），切换到其他选中的业务注释时会重置为 false，且改动仅影响当前选中的业务注释。",
+          "evidence": [
+            {
+              "snippetId": "snip-ea758b8a435a",
+              "startLine": 299,
+              "endLine": 316,
+              "quote": "func TestCommentToggleDefaultsToIncludedAndOnlyAffectsSelected(t *testing.T) {\n\tpage := string(indexHTML)\n\tmarkers := []string{\n\t\t\"removeCommon: false\",\n\t\t\"const exclusive = Boolean(state.removeCommon);\",\n\t\t`id=\"removeCommon\"${exclusive ? ' checked' : ''}`,\n\t\t\"state.removeCommon = event.target.checked;\",\n\t\t\"renderCommentDetail();\",\n\t\t\"fmtPercent(stat?.includedPercent || 0)\",\n\t\t\"只影响当前选中的业务注释\",\n\t\t\"if (state.selectedComment !== row.dataset.commentId) state.removeCommon = false;\",\n\t}\n\tfor _, marker := range markers {\n\t\tif !strings.Contains(page, marker) {\n\t\t\tt.Fatalf(\"comment toggle marker missing: %s\", marker)\n\t\t}\n\t}\n}"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "描述覆盖了 CLI 初始化、增改查、record、check、review、verify，只读接口与漂移/评审状态输出，以及业务注释字符占比的计数、分母、去重、公共/独占、过期过滤、空列表和开关只读展示；逐条均有代码证据支持，未见矛盾。但代码还测试了 CLI 参数校验与错误退出码、未初始化列表、record 错误分支、注释统计仅计入 implements 片段，以及去除公共开关的默认关闭与切换选中重置，描述未提及，故判为 partial。",
+      "createdAt": "2026-12-31T06:12:38.7173933Z"
+    },
+    {
+      "id": "rev-2a4744cb1ffe",
+      "direction": "down",
+      "logicId": "ann-d872ff6c522c",
+      "logicHash": "400bdef432cfa4d4addac017366f6ee685584b842856792e59be61552adfdf41",
+      "targets": [
+        {
+          "snippetId": "snip-64f6a7e3c0be",
+          "codeHash": "6824b82f9fd026f16b8405e117f601aedf632d8d2d4eb6aac2ed1c4d6d57af51"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "关系图节点采用绝对定位（position: absolute）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 343,
+              "endLine": 344,
+              "quote": "    .graph-node {\n      position: absolute;"
+            }
+          ]
+        },
+        {
+          "text": "关系图区分代码逻辑节点（logic-node）和代码片段节点（snippet-node）两类节点，并给予不同配色（逻辑节点 accent-soft 背景与 accent 左边框，片段节点 ok 左边框）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 362,
+              "endLine": 363,
+              "quote": "    .graph-node.logic-node { background: var(--accent-soft); border-left-color: var(--accent); }\n    .graph-node.snippet-node { border-left-color: var(--ok); }"
+            }
+          ]
+        },
+        {
+          "text": "关系图分为代码逻辑和代码片段两列。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "节点根据逻辑与片段的关联位置计算坐标并摆放。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "片段节点按当前漂移状态以颜色区分正常、警告和错误：无漂移类时为正常色 var(--ok)，drift-moved 为警告色 var(--warn)，drift-changed、drift-missing、drift-unreadable 为错误色 var(--danger)。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 363,
+              "endLine": 367,
+              "quote": "    .graph-node.snippet-node { border-left-color: var(--ok); }\n    .graph-node.snippet-node.drift-changed,\n    .graph-node.snippet-node.drift-missing,\n    .graph-node.snippet-node.drift-unreadable { border-left-color: var(--danger); }\n    .graph-node.snippet-node.drift-moved { border-left-color: var(--warn); }"
+            }
+          ]
+        },
+        {
+          "text": "界面展示所选代码逻辑和代码片段的详情。",
+          "status": "insufficient",
+          "evidence": []
+        },
+        {
+          "text": "切换视图时同步更新浏览器地址中的 #graph。",
+          "status": "insufficient",
+          "evidence": []
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "被选中的节点（.graph-node.selected）以强调色 var(--accent) 高亮边框。",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 361,
+              "endLine": 361,
+              "quote": "    .graph-node:hover, .graph-node.selected { border-color: var(--accent); }"
+            }
+          ]
+        }
+      ],
+      "verdict": "insufficient",
+      "summary": "片段仅为节点样式 CSS：绝对定位、logic-node/snippet-node 两类节点、drift-* 状态颜色映射（ok/warn/danger）有直接证据；但两列布局、按关联位置计算坐标摆放、所选详情展示、切换视图同步 #graph 均未在片段中出现，无法判断；另有选中节点以强调色高亮边框的行为未写入描述。",
+      "createdAt": "2026-12-31T06:12:38.7683609Z"
+    },
+    {
+      "id": "rev-0713f523e414",
+      "direction": "down",
+      "logicId": "ann-25ddf88a3ab3",
+      "logicHash": "06c9e87c9f5862da7a33ad2dd09ed83f769cbd9aed27274b4c20424332b85642",
+      "targets": [
+        {
+          "snippetId": "snip-382247723687",
+          "codeHash": "f1626688a8cfe0bf30a3f71e7148813c4eb06ad8aef4558407e61686e26a112a"
+        },
+        {
+          "snippetId": "snip-388f6631423f",
+          "codeHash": "26be3cd00e9ad84c0c37ee26c2d1d68b69bbd2347cc3e7cf965c63b004f90a14"
+        },
+        {
+          "snippetId": "snip-3d1f4ecadbed",
+          "codeHash": "17fcb92c12a1f45c4985d2838511df40249949ea436dbcbc203a5eae48c02a41"
+        },
+        {
+          "snippetId": "snip-426793af223f",
+          "codeHash": "4d4fd982665ffee889114ac1665886b2634838847657fab4edcc0c44c51cf15d"
+        },
+        {
+          "snippetId": "snip-4576226a4c46",
+          "codeHash": "ba8ee784448b942f1affc6743e01ece0fa0364d3e043077f3f4ddc3c867cd165"
+        },
+        {
+          "snippetId": "snip-a38d8e95880b",
+          "codeHash": "14ab31d9a095827a34d086f94b6c4518aa568c67e2dea8cbd99d57b2c58d009b"
+        },
+        {
+          "snippetId": "snip-b3ba80846562",
+          "codeHash": "baedcc0a4dc2603434089c56d30826838457514363072425df55583a280208f6"
+        },
+        {
+          "snippetId": "snip-f63312c925c4",
+          "codeHash": "30f06825af15cd95555ac8d5f701766444fba8c9a0882c4b4cce6be4843e513a"
+        },
+        {
+          "snippetId": "snip-faeb2f27c366",
+          "codeHash": "3eb740e1c3a865139624bb9289debdfe0ffb2efe75994f0f25ed20b3615db10b"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "顶部统计区由 el('stats') 渲染，显示“代码逻辑”数量，值为 total。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 825,
+              "endLine": 826,
+              "quote": "  el('stats').innerHTML = [\n    `\u003cspan class=\"stat\"\u003e代码逻辑 \u003cb\u003e${total}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "顶部统计区显示“代码片段”数量，取 state.data.snippets.length。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 827,
+              "endLine": 827,
+              "quote": "    `\u003cspan class=\"stat\"\u003e代码片段 \u003cb\u003e${state.data.snippets.length}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "顶部统计区显示“业务注释”数量，取 (state.data.comments || []).length。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 828,
+              "endLine": 828,
+              "quote": "    `\u003cspan class=\"stat\"\u003e业务注释 \u003cb\u003e${(state.data.comments || []).length}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "顶部统计区显示“片段过期”数量，值为 staleSnippets。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 829,
+              "endLine": 829,
+              "quote": "    `\u003cspan class=\"stat\"\u003e片段过期 \u003cb\u003e${staleSnippets}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "顶部统计区显示“已评审”数量，值为 reviewed。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 830,
+              "endLine": 830,
+              "quote": "    `\u003cspan class=\"stat\"\u003e已评审 \u003cb\u003e${reviewed}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "顶部统计区显示“待复核”数量，值为 staleReviews。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 831,
+              "endLine": 831,
+              "quote": "    `\u003cspan class=\"stat\"\u003e待复核 \u003cb\u003e${staleReviews}\u003c/b\u003e\u003c/span\u003e`,"
+            }
+          ]
+        },
+        {
+          "text": "页面为只读展示，不提供写入类操作：顶部说明只读，详情底部注明写入、采集和评审提交只能通过 dieci CLI。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-b3ba80846562",
+              "startLine": 443,
+              "endLine": 443,
+              "quote": "    \u003cdiv class=\"sub\"\u003e只读展示 · AI 用户通过 dieci CLI 或评审 API 写入；页面显示代码逻辑、代码片段、业务注释、漂移、评审和实现字符占比\u003c/div\u003e"
+            },
+            {
+              "snippetId": "snip-a38d8e95880b",
+              "startLine": 933,
+              "endLine": 933,
+              "quote": "    \u003cdiv class=\"readonly\"\u003e只读界面：这里只展示代码逻辑、漂移检查和 AI 提交的语义评审。写入、采集和评审提交只能通过 dieci CLI。快照匹配不等于语义一致。\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "页面顶部说明 AI 用户通过 dieci CLI 或评审 API 写入。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-b3ba80846562",
+              "startLine": 442,
+              "endLine": 444,
+              "quote": "    \u003ch1\u003edieci 代码逻辑\u003c/h1\u003e\n    \u003cdiv class=\"sub\"\u003e只读展示 · AI 用户通过 dieci CLI 或评审 API 写入；页面显示代码逻辑、代码片段、业务注释、漂移、评审和实现字符占比\u003c/div\u003e\n  \u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "样式用不同颜色标记正常、警告和错误状态：--ok/--warn/--danger 及对应柔和背景，.tag.ok/.warn/.bad 分别着色。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-3d1f4ecadbed",
+              "startLine": 19,
+              "endLine": 24,
+              "quote": "      --danger: #b42318;\n      --ok: #0e8f6e;\n      --warn: #b45309;\n      --warn-soft: #fff4e5;\n      --danger-soft: #fdecea;\n      --ok-soft: #e7f7f1;"
+            },
+            {
+              "snippetId": "snip-388f6631423f",
+              "startLine": 176,
+              "endLine": 178,
+              "quote": "    .tag.ok { border-color: transparent; color: var(--ok); background: var(--ok-soft); }\n    .tag.warn { border-color: transparent; color: var(--warn); background: var(--warn-soft); }\n    .tag.bad { border-color: transparent; color: var(--danger); background: var(--danger-soft); }"
+            }
+          ]
+        },
+        {
+          "text": "列表按文件位置排序代码逻辑：linksByLogic 按片段路径/起始行/关系/ID 排序，orderedLogics 以首条关联位置排序并回退到标题与 ID。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-faeb2f27c366",
+              "startLine": 504,
+              "endLine": 539,
+              "quote": "function linksByLogic() {\n  const map = new Map();\n  for (const snippet of state.data.snippets) {\n    for (const link of snippet.logics || []) {\n      if (!map.has(link.logicId)) map.set(link.logicId, []);\n      map.get(link.logicId).push({\n        snippet,\n        relation: link.relation,\n        linkCreatedAt: link.createdAt\n      });\n    }\n  }\n  for (const list of map.values()) {\n    list.sort((a, b) =\u003e\n      a.snippet.filePath.localeCompare(b.snippet.filePath) ||\n      a.snippet.startLine - b.snippet.startLine ||\n      a.relation.localeCompare(b.relation) ||\n      a.snippet.id.localeCompare(b.snippet.id));\n  }\n  return map;\n}\n\nfunction orderedLogics() {\n  const links = linksByLogic();\n  const firstLocation = id =\u003e (links.get(id) || [])[0];\n  return state.data.logics.slice().sort((a, b) =\u003e {\n    const al = firstLocation(a.id);\n    const bl = firstLocation(b.id);\n    const aFile = al ? al.snippet.filePath : '\\uffff';\n    const bFile = bl ? bl.snippet.filePath : '\\uffff';\n    return aFile.localeCompare(bFile) ||\n      (al ? al.snippet.startLine : Number.MAX_SAFE_INTEGER) -\n      (bl ? bl.snippet.startLine : Number.MAX_SAFE_INTEGER) ||\n      a.title.localeCompare(b.title) ||\n      a.id.localeCompare(b.id);\n  });"
+            }
+          ]
+        },
+        {
+          "text": "列表项显示逻辑标题、ID、关联片段数量、评审状态（未评审/待复核/结论）以及过期片段数量提示。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-426793af223f",
+              "startLine": 850,
+              "endLine": 868,
+              "quote": "    el('logicList').innerHTML = ordered.map(logic =\u003e {\n      const items = links.get(logic.id) || [];\n      const first = items[0];\n      const location = first\n        ? `${first.snippet.filePath}:${first.snippet.startLine}-${first.snippet.endLine}${items.length \u003e 1 ? ' 等' : ''}`\n        : '未关联代码片段';\n      const staleCount = items.filter(item =\u003e\n        (checks.get(item.snippet.id)?.status || 'fresh') !== 'fresh').length;\n      const selected = logic.id === state.selected ? ' selected' : '';\n      return `\u003cbutton type=\"button\" class=\"logic-row${selected}\" data-id=\"${esc(logic.id)}\"\u003e\n        \u003cspan class=\"logic-title\"\u003e${esc(logic.title)}\u003c/span\u003e\n        \u003cspan class=\"logic-meta\"\u003e\n          \u003cspan class=\"mono\"\u003e${esc(logic.id)}\u003c/span\u003e\n          \u003cspan class=\"badge\"\u003e${items.length}\u003c/span\u003e\n          ${reviewTag(latest.get(logic.id))}\n          ${staleCount ? `\u003cspan class=\"tag bad\"\u003e过期片段 ${staleCount}\u003c/span\u003e` : ''}\n        \u003c/span\u003e\n        \u003cspan class=\"logic-location\"\u003e${esc(location)}\u003c/span\u003e\n      \u003c/button\u003e`;"
+            },
+            {
+              "snippetId": "snip-f63312c925c4",
+              "startLine": 718,
+              "endLine": 723,
+              "quote": "function reviewTag(review) {\n  if (!review) return '\u003cspan class=\"tag muted\"\u003e未评审\u003c/span\u003e';\n  if (!review.valid) return '\u003cspan class=\"tag warn\"\u003e待复核\u003c/span\u003e';\n  const verdict = VERDICT[review.verdict] || { label: review.verdict, className: 'muted' };\n  return `\u003cspan class=\"tag ${verdict.className}\"\u003e${esc(verdict.label)}\u003c/span\u003e`;\n}"
+            }
+          ]
+        },
+        {
+          "text": "详情展示所选代码逻辑的标题、ID、状态、时间与描述正文。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-a38d8e95880b",
+              "startLine": 919,
+              "endLine": 930,
+              "quote": "  el('detail').innerHTML = `\n    \u003cdiv class=\"detail-header\"\u003e\n      \u003cspan class=\"kind\"\u003e代码逻辑\u003c/span\u003e\n      \u003ch2\u003e${esc(current.title)}\u003c/h2\u003e\n    \u003c/div\u003e\n    \u003cdiv class=\"meta\"\u003e\n      \u003cspan\u003eID \u003cspan class=\"mono\"\u003e${esc(current.id)}\u003c/span\u003e\u003c/span\u003e\n      \u003cspan\u003e状态 ${esc(STATUS[current.status] || current.status)}\u003c/span\u003e\n      \u003cspan\u003e创建 ${esc(fmtTime(current.createdAt))}\u003c/span\u003e\n      \u003cspan\u003e更新 ${esc(fmtTime(current.updatedAt))}\u003c/span\u003e\n    \u003c/div\u003e\n    \u003cdiv class=\"body\"\u003e${esc(current.statement)}\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "详情展示每个关联片段的路径/行范围、关系、漂移状态标签与真实代码原文。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-a38d8e95880b",
+              "startLine": 889,
+              "endLine": 918,
+              "quote": "  const snippetsHTML = items.length\n    ? items.map(item =\u003e {\n        const snippet = item.snippet;\n        const check = checks.get(snippet.id);\n        const checkStatus = check?.status || 'fresh';\n        const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;\n        const checkClass = CHECK_CLASS[checkStatus] || 'muted';\n        const moved = check?.status === 'moved' \u0026\u0026 check.currentStartLine\n          ? `\u003cspan\u003e当前位于 ${check.currentStartLine}-${check.currentEndLine} 行\u003c/span\u003e`\n          : '';\n        return `\u003cdiv class=\"code-card drift-${esc(checkStatus)}\"\u003e\n          \u003cdiv class=\"code-top\"\u003e\n            \u003cspan class=\"path\"\u003e${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}\u003c/span\u003e\n            \u003cspan class=\"relation\"\u003e${esc(RELATION[item.relation] || item.relation)}\u003c/span\u003e\n            \u003cspan class=\"tag ${checkClass}\" title=\"${esc(check?.message || '')}\"\u003e${esc(checkLabel)}\u003c/span\u003e\n          \u003c/div\u003e\n          \u003cpre class=\"code-block\"\u003e${esc(snippet.codeText)}\u003c/pre\u003e\n          \u003cdiv class=\"code-meta\"\u003e\n            \u003cspan\u003e语言 ${esc(snippet.language)}\u003c/span\u003e\n            \u003cspan\u003e采集 ${esc(fmtTime(snippet.capturedAt))}\u003c/span\u003e\n            \u003cspan\u003e关联 ${esc(fmtTime(item.linkCreatedAt))}\u003c/span\u003e\n            \u003cspan title=\"${esc(snippet.codeHash)}\"\u003e内容指纹 \u003cspan class=\"hash\"\u003e${esc(snippet.codeHash.slice(0, 12))}…\u003c/span\u003e\u003c/span\u003e\n            ${moved}\n          \u003c/div\u003e\n          \u003cdiv class=\"code-meta\"\u003e\u003cspan class=\"hash\"\u003e${esc(snippet.id)}\u003c/span\u003e\u003c/div\u003e\n        \u003c/div\u003e`;\n      }).join('')\n    : `\u003cdiv class=\"empty\" style=\"padding:0\"\u003e\n        尚未关联代码片段。运行 \u003cspan class=\"mono\"\u003edieci record --logic ${esc(current.id)} --file \u0026lt;file\u0026gt; --start \u0026lt;n\u0026gt; --end \u0026lt;m\u0026gt;\u003c/span\u003e 采集。\n      \u003c/div\u003e`;"
+            }
+          ]
+        },
+        {
+          "text": "详情展示语义评审的逐条断言及其证据（路径、片段 ID、引用的代码原文）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f63312c925c4",
+              "startLine": 725,
+              "endLine": 766,
+              "quote": "function evidenceHTML(evidence, snippetByID) {\n  if (!evidence || !evidence.length) return '';\n  return evidence.map(item =\u003e {\n    const snippet = snippetByID.get(item.snippetId);\n    const location = snippet\n      ? `${snippet.filePath}:${item.startLine}-${item.endLine}`\n      : `${item.snippetId}:${item.startLine}-${item.endLine}`;\n    return `\u003cdiv class=\"evidence\"\u003e\n      \u003cdiv class=\"evidence-head\"\u003e\n        \u003cspan class=\"path\"\u003e${esc(location)}\u003c/span\u003e\n        \u003cspan class=\"hash\"\u003e${esc(item.snippetId)}\u003c/span\u003e\n      \u003c/div\u003e\n      \u003cpre class=\"evidence-quote\"\u003e${esc(item.quote)}\u003c/pre\u003e\n    \u003c/div\u003e`;\n  }).join('');\n}\n\nfunction reviewPanelHTML(review, historyCount, snippetByID) {\n  if (!review) {\n    return '\u003cdiv class=\"review-empty\"\u003e还没有语义评审。AI 可以通过 \u003cspan class=\"mono\"\u003edieci review prompt --logic \u0026lt;ID\u0026gt;\u003c/span\u003e 获取输入，再用 \u003cspan class=\"mono\"\u003ereview add\u003c/span\u003e 写入。\u003c/div\u003e';\n  }\n  const verdict = VERDICT[review.verdict] || { label: review.verdict, className: 'muted' };\n  const stateClass = review.valid ? verdict.className : 'warn';\n  const stateLabel = review.valid ? verdict.label : '待复核';\n  const reviewer = review.reviewer || {};\n  const reviewerLabel = reviewer.type === 'ai' ? 'AI' : reviewer.type === 'human' ? '人' : (reviewer.type || '');\n  const reasons = (review.reasons || []).length\n    ? `\u003cdiv class=\"review-reasons\"\u003e\u003cstrong\u003e待复核原因：\u003c/strong\u003e${review.reasons.map(esc).join('；')}\u003c/div\u003e`\n    : '';\n  const oldVerdict = review.valid\n    ? ''\n    : `\u003cspan class=\"review-old\"\u003e上次结论：${esc(verdict.label)}\u003c/span\u003e`;\n  const claims = (review.claims || []).map(claim =\u003e {\n    const status = CLAIM_STATUS[claim.status] || { label: claim.status, className: 'muted' };\n    return `\u003cdiv class=\"claim\"\u003e\n      \u003cdiv class=\"claim-head\"\u003e\n        \u003cspan class=\"tag ${status.className}\"\u003e${esc(status.label)}\u003c/span\u003e\n        \u003cdiv class=\"claim-text\"\u003e${esc(claim.text)}\u003c/div\u003e\n      \u003c/div\u003e\n      ${evidenceHTML(claim.evidence, snippetByID)}\n    \u003c/div\u003e`;\n  }).join('');"
+            },
+            {
+              "snippetId": "snip-a38d8e95880b",
+              "startLine": 932,
+              "endLine": 932,
+              "quote": "    \u003cdiv class=\"section\"\u003e\u003ch3\u003e语义评审\u003c/h3\u003e${reviewPanelHTML(latest, reviews.length, snippetByID)}\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "详情展示待复核原因（reasons 列表）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f63312c925c4",
+              "startLine": 751,
+              "endLine": 753,
+              "quote": "  const reasons = (review.reasons || []).length\n    ? `\u003cdiv class=\"review-reasons\"\u003e\u003cstrong\u003e待复核原因：\u003c/strong\u003e${review.reasons.map(esc).join('；')}\u003c/div\u003e`\n    : '';"
+            },
+            {
+              "snippetId": "snip-a38d8e95880b",
+              "startLine": 932,
+              "endLine": 932,
+              "quote": "    \u003cdiv class=\"section\"\u003e\u003ch3\u003e语义评审\u003c/h3\u003e${reviewPanelHTML(latest, reviews.length, snippetByID)}\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "搜索能匹配代码逻辑（ID、标题、陈述等）以及片段的路径与代码原文；匹配到片段时把其关联的代码逻辑纳入可见集合。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-426793af223f",
+              "startLine": 791,
+              "endLine": 809,
+              "quote": "function filteredLogics() {\n  const query = state.query.trim().toLowerCase();\n  if (!query) return new Set(state.data.logics.map(item =\u003e item.id));\n  const matches = new Set();\n  for (const logic of state.data.logics) {\n    const text = [logic.id, logic.title, logic.statement, '代码逻辑',\n      logic.status, STATUS[logic.status] || ''].join('\\n').toLowerCase();\n    if (text.includes(query)) matches.add(logic.id);\n  }\n  for (const snippet of state.data.snippets) {\n    const linkText = (snippet.logics || []).map(link =\u003e\n      [link.logicId, link.relation, RELATION[link.relation]].join(' ')).join('\\n');\n    const text = [snippet.id, snippet.filePath, snippet.language, snippet.codeText, linkText]\n      .join('\\n').toLowerCase();\n    if (text.includes(query)) {\n      for (const link of snippet.logics || []) matches.add(link.logicId);\n    }\n  }\n  return matches;"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "顶部统计区在描述列出的六项之外还显示“未评审”数量，值为 total - reviewed - staleReviews。",
+          "evidence": [
+            {
+              "snippetId": "snip-382247723687",
+              "startLine": 832,
+              "endLine": 832,
+              "quote": "    `\u003cspan class=\"stat\"\u003e未评审 \u003cb\u003e${total - reviewed - staleReviews}\u003c/b\u003e\u003c/span\u003e`"
+            }
+          ]
+        },
+        {
+          "text": "语义评审区只显示最近一条评审并注明历史记录总数；无效的旧评审标为待复核，同时显示“上次结论”。",
+          "evidence": [
+            {
+              "snippetId": "snip-f63312c925c4",
+              "startLine": 754,
+              "endLine": 756,
+              "quote": "  const oldVerdict = review.valid\n    ? ''\n    : `\u003cspan class=\"review-old\"\u003e上次结论：${esc(verdict.label)}\u003c/span\u003e`;"
+            },
+            {
+              "snippetId": "snip-f63312c925c4",
+              "startLine": 779,
+              "endLine": 787,
+              "quote": "      \u003cspan class=\"tag ${stateClass}\"\u003e${esc(stateLabel)}\u003c/span\u003e\n      ${oldVerdict}\n      \u003cspan class=\"review-meta\"\u003e${esc(reviewerLabel)}/${esc(reviewer.name || '')} · ${esc(fmtTime(review.createdAt))} · ${(review.targets || []).length} 个代码片段\u003c/span\u003e\n    \u003c/div\u003e\n    ${reasons}\n    ${summary}\n    \u003cdiv class=\"review-subsection\"\u003e\u003ch4\u003e逐条断言（${(review.claims || []).length}）\u003c/h4\u003e\u003cdiv class=\"claim-list\"\u003e${claims}\u003c/div\u003e\u003c/div\u003e\n    ${missingHTML}\n    \u003cdiv class=\"review-history\"\u003e共 ${historyCount} 条评审记录，这里显示最近一条。内容或代码变化后，旧评审会显示为待复核。\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "页面顶部提供“代码逻辑 / 关系图 / 业务注释”三个视图切换按钮。",
+          "evidence": [
+            {
+              "snippetId": "snip-b3ba80846562",
+              "startLine": 446,
+              "endLine": 450,
+              "quote": "    \u003cdiv class=\"view-tabs\" id=\"viewTabs\"\u003e\n      \u003cbutton type=\"button\" data-view=\"detail\" class=\"active\"\u003e代码逻辑\u003c/button\u003e\n      \u003cbutton type=\"button\" data-view=\"graph\"\u003e关系图\u003c/button\u003e\n      \u003cbutton type=\"button\" data-view=\"comments\"\u003e业务注释\u003c/button\u003e\n    \u003c/div\u003e"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "只读说明、状态配色、列表排序与字段、详情各区块、断言证据与待复核原因、搜索匹配及六项统计均有代码证据；但描述遗漏统计区额外的“未评审”数量、评审区仅显示最近一条并注明历史总数/旧结论、以及三个视图切换按钮，判为 partial。",
+      "createdAt": "2026-12-31T06:16:15.4804805Z"
+    },
+    {
+      "id": "rev-3f0fcec63d4d",
+      "direction": "down",
+      "logicId": "ann-7f7af03674e0",
+      "logicHash": "fd32c6d436931d8b8437ec8f88f8cc1de405a5f05f91702f88d7473ede1debd3",
+      "targets": [
+        {
+          "snippetId": "snip-46079a04eac2",
+          "codeHash": "3ddb42931902693cb794d686ce7b80f7d85eb9fe8273e629a16a947121376eb6"
+        },
+        {
+          "snippetId": "snip-9e1e06b2f179",
+          "codeHash": "53ea4584847439c8ffe0fe76c65acbdb7f76e563cc7fc17f03140413e0e993f5"
+        },
+        {
+          "snippetId": "snip-e314014ef44f",
+          "codeHash": "7a27dbd64bdd96664ced23ce996d4de36b7629e7cc4f2b47928efa8e8ae9d0e7"
+        },
+        {
+          "snippetId": "snip-f1fa8720c91a",
+          "codeHash": "810752244584638eb854d60a26879b378f8b011ef5750ff425351cc80d847dcd"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "该接口只支持 GET；非 GET 请求返回 405，并在 error 字段返回“只支持 GET”。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 60,
+              "endLine": 63,
+              "quote": "\t\tif r.Method != http.MethodGet {\n\t\t\twriteJSON(w, http.StatusMethodNotAllowed, map[string]string{\"error\": \"只支持 GET\"})\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 annotations.Load(root) 从本地读取代码逻辑，并在响应的 annotations 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 23,
+              "endLine": 23,
+              "quote": "\tAnnotations   []annotations.Annotation `json:\"annotations\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 64,
+              "endLine": 64,
+              "quote": "\t\tdoc, err := annotations.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 96,
+              "endLine": 96,
+              "quote": "\t\t\tAnnotations:   doc.Annotations,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 snippets.Load(root) 读取代码片段，并在响应的 snippets 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 24,
+              "endLine": 24,
+              "quote": "\tSnippets      []snippets.Snippet       `json:\"snippets\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 73,
+              "endLine": 73,
+              "quote": "\t\tsnippetDoc, err := snippets.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 97,
+              "endLine": 97,
+              "quote": "\t\t\tSnippets:      snippetDoc.Snippets,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 reviews.ListStates(root, \"\") 读取语义评审状态，并在响应的 reviews 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 25,
+              "endLine": 25,
+              "quote": "\tReviews       []reviews.State          `json:\"reviews\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 78,
+              "endLine": 78,
+              "quote": "\t\treviewStates, err := reviews.ListStates(root, \"\")"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 98,
+              "endLine": 98,
+              "quote": "\t\t\tReviews:       reviewStates,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求通过 snippets.CheckSnippets(root, snippetDoc.Snippets) 计算片段的漂移检查结果，并在响应的 checks 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 26,
+              "endLine": 26,
+              "quote": "\tChecks        []snippets.Check         `json:\"checks\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 88,
+              "endLine": 88,
+              "quote": "\t\tchecks := snippets.CheckSnippets(root, snippetDoc.Snippets)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 99,
+              "endLine": 99,
+              "quote": "\t\t\tChecks:        checks,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求调用 comments.Load(root) 读取业务注释，并在响应的 comments 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 27,
+              "endLine": 27,
+              "quote": "\tComments      []comments.Annotation    `json:\"comments\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 83,
+              "endLine": 83,
+              "quote": "\t\tcommentDoc, err := comments.Load(root)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 100,
+              "endLine": 100,
+              "quote": "\t\t\tComments:      commentDoc.Comments,"
+            }
+          ]
+        },
+        {
+          "text": "每次请求按当前工作区 root 调用 ComputeCommentStats 实时计算每条注释的实现字符统计和全库源码非空白字符总数，并分别经 commentStats、codeCharTotal 字段返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 28,
+              "endLine": 29,
+              "quote": "\tCommentStats  []CommentStat            `json:\"commentStats\"`\n\tCodeCharTotal int                      `json:\"codeCharTotal\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 89,
+              "endLine": 89,
+              "quote": "\t\tcommentStats, codeCharTotal, err := ComputeCommentStats(root, commentDoc.Comments, snippetDoc.Snippets, checks)"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 101,
+              "endLine": 102,
+              "quote": "\t\t\tCommentStats:  commentStats,\n\t\t\tCodeCharTotal: codeCharTotal,"
+            }
+          ]
+        },
+        {
+          "text": "响应包含 generatedAt 字段，值为本次处理时生成的当前 UTC 时间（RFC3339Nano 格式）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-f1fa8720c91a",
+              "startLine": 22,
+              "endLine": 22,
+              "quote": "\tGeneratedAt   string                   `json:\"generatedAt\"`"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 95,
+              "endLine": 95,
+              "quote": "\t\t\tGeneratedAt:   time.Now().UTC().Format(time.RFC3339Nano),"
+            }
+          ]
+        },
+        {
+          "text": "数据加载或统计计算出错时，写入包含 error 消息字符串的 JSON 错误响应。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 65,
+              "endLine": 72,
+              "quote": "\t\tif err != nil {\n\t\t\tstatus := http.StatusInternalServerError\n\t\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\t\tstatus = http.StatusNotFound\n\t\t\t}\n\t\t\twriteJSON(w, status, map[string]string{\"error\": err.Error()})\n\t\t\treturn\n\t\t}"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 74,
+              "endLine": 76,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 79,
+              "endLine": 81,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 84,
+              "endLine": 86,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 90,
+              "endLine": 93,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn\n\t\t}"
+            }
+          ]
+        },
+        {
+          "text": "注释文件不存在时，comments.Load 返回 Comments 为空数组的文档，因此接口的业务注释按空列表返回。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-46079a04eac2",
+              "startLine": 253,
+              "endLine": 270,
+              "quote": "// Load 读取并校验注释库；文件不存在时返回空库。\nfunc Load(root string) (*Document, error) {\n\tabs, err := filepathAbs(root)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tpath := StorePath(abs)\n\tif _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {\n\t\treturn \u0026Document{SchemaVersion: SchemaVersion, Comments: []Annotation{}}, nil\n\t}\n\tlogics, logicErr := loadLogics(abs)\n\tif logicErr != nil {\n\t\treturn nil, logicErr\n\t}\n\tdoc, readErr := readDocument(path, logics)\n\tif errors.Is(readErr, os.ErrNotExist) {\n\t\treturn \u0026Document{SchemaVersion: SchemaVersion, Comments: []Annotation{}}, nil\n\t}"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "代码逻辑尚未初始化（annotations.ErrNotInitialized）时接口返回 404，其余加载或计算错误返回 500。",
+          "evidence": [
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 66,
+              "endLine": 69,
+              "quote": "\t\t\tstatus := http.StatusInternalServerError\n\t\t\tif errors.Is(err, annotations.ErrNotInitialized) {\n\t\t\t\tstatus = http.StatusNotFound\n\t\t\t}"
+            },
+            {
+              "snippetId": "snip-e314014ef44f",
+              "startLine": 74,
+              "endLine": 76,
+              "quote": "\t\tif err != nil {\n\t\t\twriteJSON(w, http.StatusInternalServerError, map[string]string{\"error\": err.Error()})\n\t\t\treturn"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "GET-only、四类数据加载、checks 计算、实时注释统计与源码字符总数、generatedAt、错误响应以及“注释文件缺失返回空列表”均有代码证据；但描述未写明 annotations 未初始化返回 404 与其他错误返回 500 的状态码区分，判为 partial。",
+      "createdAt": "2026-12-31T06:16:15.5491627Z"
+    },
+    {
+      "id": "rev-9e0f4b3c21f8",
+      "direction": "down",
+      "logicId": "ann-d872ff6c522c",
+      "logicHash": "400bdef432cfa4d4addac017366f6ee685584b842856792e59be61552adfdf41",
+      "targets": [
+        {
+          "snippetId": "snip-02bb3614b69c",
+          "codeHash": "f6d1ec3e16e68fcca80e3a0c2c8846649cafc1975a1be0201cc282ae63e4c482"
+        },
+        {
+          "snippetId": "snip-3f5ccfef0382",
+          "codeHash": "f784fecd1c485da98a49e4b6f89dcb58e68e69017cdc05c45054b10302d2e136"
+        },
+        {
+          "snippetId": "snip-64f6a7e3c0be",
+          "codeHash": "6824b82f9fd026f16b8405e117f601aedf632d8d2d4eb6aac2ed1c4d6d57af51"
+        },
+        {
+          "snippetId": "snip-7c068b89234a",
+          "codeHash": "7c12e8a7f5a38bb283bff6e18c139de296f957469c24bf1ff586ac4f5d7721d2"
+        },
+        {
+          "snippetId": "snip-7ea9fc2b64cf",
+          "codeHash": "7b76de570b673830428c0a7650a55eed7fa7adb7d1e6880c2afd37bfa46bdbed"
+        }
+      ],
+      "reviewer": {
+        "type": "ai",
+        "name": "external-reviewer"
+      },
+      "claims": [
+        {
+          "text": "关系图分代码逻辑和代码片段两列：graphLayout 定义 logic（x=60）与 snippet（x=640）两列，并分别摆放对应节点。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7ea9fc2b64cf",
+              "startLine": 969,
+              "endLine": 988,
+              "quote": "  const columns = {\n    logic: { x: 60, width: 420, height: 76, gap: 14, title: '① 代码逻辑' },\n    snippet: { x: 640, width: 460, height: 78, gap: 14, title: '② 代码片段（真实原文）' }\n  };\n  const top = 66;\n  const positions = new Map();\n  const nodes = [];\n  let bottom = top;\n  const place = (items, type, column) =\u003e {\n    let y = top;\n    for (const item of items) {\n      const position = { x: column.x, y, width: column.width, height: column.height };\n      positions.set(`${type}:${item.id}`, position);\n      nodes.push({ type, item, position });\n      y += column.height + column.gap;\n    }\n    bottom = Math.max(bottom, y);\n  };\n  place(logics, 'logic', columns.logic);\n  place(snippets, 'snippet', columns.snippet);"
+            }
+          ]
+        },
+        {
+          "text": "节点按关联位置摆放：代码逻辑按 orderedLogics 排序后自上而下摆放；片段只保留与当前逻辑有关联的项，并按首个关联逻辑的位置、文件路径、起始行和 ID 排序后摆放。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7ea9fc2b64cf",
+              "startLine": 950,
+              "endLine": 988,
+              "quote": "function graphLayout() {\n  const logics = orderedLogics();\n  const logicIndex = new Map(logics.map((item, index) =\u003e [item.id, index]));\n  const snippets = state.data.snippets.filter(snippet =\u003e\n    (snippet.logics || []).some(link =\u003e logicIndex.has(link.logicId)));\n  const firstLogicIndex = snippet =\u003e {\n    let best = Number.MAX_SAFE_INTEGER;\n    for (const link of snippet.logics || []) {\n      const index = logicIndex.get(link.logicId);\n      if (index !== undefined \u0026\u0026 index \u003c best) best = index;\n    }\n    return best;\n  };\n  snippets.sort((a, b) =\u003e\n    firstLogicIndex(a) - firstLogicIndex(b) ||\n    a.filePath.localeCompare(b.filePath) ||\n    a.startLine - b.startLine ||\n    a.id.localeCompare(b.id));\n\n  const columns = {\n    logic: { x: 60, width: 420, height: 76, gap: 14, title: '① 代码逻辑' },\n    snippet: { x: 640, width: 460, height: 78, gap: 14, title: '② 代码片段（真实原文）' }\n  };\n  const top = 66;\n  const positions = new Map();\n  const nodes = [];\n  let bottom = top;\n  const place = (items, type, column) =\u003e {\n    let y = top;\n    for (const item of items) {\n      const position = { x: column.x, y, width: column.width, height: column.height };\n      positions.set(`${type}:${item.id}`, position);\n      nodes.push({ type, item, position });\n      y += column.height + column.gap;\n    }\n    bottom = Math.max(bottom, y);\n  };\n  place(logics, 'logic', columns.logic);\n  place(snippets, 'snippet', columns.snippet);"
+            }
+          ]
+        },
+        {
+          "text": "片段节点显示当前漂移状态（无检查结果时按 fresh），并在节点 class 与状态标签中体现。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-02bb3614b69c",
+              "startLine": 1016,
+              "endLine": 1029,
+              "quote": "  if (node.type === 'snippet') {\n    const snippet = node.item;\n    const check = checksBySnippet().get(snippet.id);\n    const checkStatus = check?.status || 'fresh';\n    const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;\n    const selected = state.graphSnippet === snippet.id ? ' selected' : '';\n    const firstLine = String(snippet.codeText || '').split('\\n')[0];\n    return `\u003cbutton type=\"button\" class=\"graph-node snippet-node drift-${esc(checkStatus)}${selected}\" style=\"${box}\"\n      data-graph-snippet=\"${esc(snippet.id)}\" title=\"${esc(snippet.codeText)}\"\u003e\n      \u003cspan class=\"graph-node-kind\"\u003e代码片段 · ${(snippet.logics || []).length} 个代码逻辑 · ${esc(checkLabel)}\u003c/span\u003e\n      \u003cspan class=\"graph-node-title mono\"\u003e${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}\u003c/span\u003e\n      \u003cspan class=\"graph-node-code\"\u003e${esc(firstLine)}\u003c/span\u003e\n      \u003cspan class=\"graph-node-sub\"\u003e${esc(snippet.language)} · 采集 ${esc(fmtTime(snippet.capturedAt))}\u003c/span\u003e\n    \u003c/button\u003e`;"
+            }
+          ]
+        },
+        {
+          "text": "用颜色区分正常、警告和错误：片段节点默认左边框为 --ok，drift-moved 为 --warn，drift-changed/drift-missing/drift-unreadable 为 --danger。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 361,
+              "endLine": 367,
+              "quote": "    .graph-node:hover, .graph-node.selected { border-color: var(--accent); }\n    .graph-node.logic-node { background: var(--accent-soft); border-left-color: var(--accent); }\n    .graph-node.snippet-node { border-left-color: var(--ok); }\n    .graph-node.snippet-node.drift-changed,\n    .graph-node.snippet-node.drift-missing,\n    .graph-node.snippet-node.drift-unreadable { border-left-color: var(--danger); }\n    .graph-node.snippet-node.drift-moved { border-left-color: var(--warn); }"
+            }
+          ]
+        },
+        {
+          "text": "显示所选代码逻辑的详情：点击逻辑节点会设置选中逻辑并切换到 detail 视图。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7c068b89234a",
+              "startLine": 1189,
+              "endLine": 1194,
+              "quote": "      const logicNode = event.target.closest('[data-graph-logic]');\n      if (logicNode) {\n        state.selected = logicNode.dataset.graphLogic;\n        state.graphSnippet = null;\n        setView('detail');\n        return;"
+            }
+          ]
+        },
+        {
+          "text": "显示所选代码片段的详情：点击片段节点设置 graphSnippet 并重绘关系图，详情区展示路径/行范围、语言、漂移状态、完整代码、采集时间、内容指纹、ID 及关联代码逻辑。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-7c068b89234a",
+              "startLine": 1196,
+              "endLine": 1200,
+              "quote": "      const snippetNode = event.target.closest('[data-graph-snippet]');\n      if (snippetNode) {\n        state.graphSnippet = snippetNode.dataset.graphSnippet;\n        renderGraph();\n      }"
+            },
+            {
+              "snippetId": "snip-02bb3614b69c",
+              "startLine": 1041,
+              "endLine": 1069,
+              "quote": "function graphSnippetDetailHTML() {\n  if (!state.graphSnippet) return '';\n  const snippet = state.data.snippets.find(item =\u003e item.id === state.graphSnippet);\n  if (!snippet) return '';\n  const check = checksBySnippet().get(snippet.id);\n  const checkStatus = check?.status || 'fresh';\n  const checkLabel = CHECK_LABEL[checkStatus] || checkStatus;\n  const checkClass = CHECK_CLASS[checkStatus] || 'muted';\n  const byId = new Map(state.data.logics.map(item =\u003e [item.id, item]));\n  const logics = (snippet.logics || []).map(link =\u003e {\n    const logic = byId.get(link.logicId);\n    if (!logic) return '';\n    return `\u003cbutton class=\"chip\" data-graph-logic=\"${esc(logic.id)}\"\u003e${esc(logic.title)} · ${esc(RELATION_SHORT[link.relation] || link.relation)}\u003c/button\u003e`;\n  }).join('');\n  return `\u003cdiv class=\"code-card\"\u003e\n    \u003cdiv class=\"code-top\"\u003e\n      \u003cspan class=\"path\"\u003e${esc(snippet.filePath)}:${snippet.startLine}-${snippet.endLine}\u003c/span\u003e\n      \u003cspan class=\"relation\"\u003e${esc(snippet.language)}\u003c/span\u003e\n      \u003cspan class=\"tag ${checkClass}\"\u003e${esc(checkLabel)}\u003c/span\u003e\n    \u003c/div\u003e\n    \u003cpre class=\"code-block\"\u003e${esc(snippet.codeText)}\u003c/pre\u003e\n    \u003cdiv class=\"code-meta\"\u003e\n      \u003cspan\u003e采集 ${esc(fmtTime(snippet.capturedAt))}\u003c/span\u003e\n      \u003cspan title=\"${esc(snippet.codeHash)}\"\u003e内容指纹 \u003cspan class=\"hash\"\u003e${esc(snippet.codeHash.slice(0, 12))}…\u003c/span\u003e\u003c/span\u003e\n      \u003cspan class=\"hash\"\u003e${esc(snippet.id)}\u003c/span\u003e\n    \u003c/div\u003e\n    \u003cdiv class=\"section\"\u003e\u003ch3\u003e这段代码关联的代码逻辑\u003c/h3\u003e${logics}\u003c/div\u003e\n  \u003c/div\u003e`;\n}"
+            }
+          ]
+        },
+        {
+          "text": "切换视图时同步地址中的 hash：关系图视图设置为 #graph（业务注释为 #comments，详情为空）。",
+          "status": "supported",
+          "evidence": [
+            {
+              "snippetId": "snip-3f5ccfef0382",
+              "startLine": 1105,
+              "endLine": 1133,
+              "quote": "function setView(view, syncHash = true) {\n  const changed = state.view !== view;\n  state.view = view;\n  el('layout').classList.toggle('graph', view === 'graph');\n  for (const button of document.querySelectorAll('#viewTabs [data-view]')) {\n    button.classList.toggle('active', button.dataset.view === view);\n  }\n  if (changed) {\n    state.query = '';\n    el('search').value = '';\n  }\n  if (view === 'graph') {\n    el('search').placeholder = '搜索代码逻辑、代码原文、文件路径……';\n    state.graphSnippet = null;\n    renderGraph();\n  } else if (view === 'comments') {\n    state.graphSnippet = null;\n    el('search').placeholder = '搜索业务注释、代码逻辑、代码原文……';\n    renderCommentList();\n  } else {\n    state.graphSnippet = null;\n    el('search').placeholder = '搜索代码逻辑、代码原文、文件路径……';\n    renderList();\n  }\n  if (syncHash) {\n    const url = new URL(window.location.href);\n    url.hash = view === 'graph' ? 'graph' : view === 'comments' ? 'comments' : '';\n    window.history.replaceState(null, '', url);\n  }"
+            }
+          ]
+        }
+      ],
+      "missingBehaviors": [
+        {
+          "text": "关系图会为每个片段与当前存在的代码逻辑之间的关联绘制 SVG 连线，在连线中部显示关系标签（实现/支持/测试/参考），并在图下方显示说明关系类型的图例。",
+          "evidence": [
+            {
+              "snippetId": "snip-7ea9fc2b64cf",
+              "startLine": 990,
+              "endLine": 1003,
+              "quote": "  const edges = [];\n  for (const snippet of snippets) {\n    for (const link of snippet.logics || []) {\n      const from = positions.get(`logic:${link.logicId}`);\n      const to = positions.get(`snippet:${snippet.id}`);\n      if (from \u0026\u0026 to) {\n        edges.push({\n          from,\n          to,\n          label: RELATION_SHORT[link.relation] || link.relation\n        });\n      }\n    }\n  }"
+            },
+            {
+              "snippetId": "snip-02bb3614b69c",
+              "startLine": 1080,
+              "endLine": 1100,
+              "quote": "  const lines = layout.edges.map(edge =\u003e {\n    const geometry = graphEdgeGeometry(edge.from, edge.to);\n    const label = edge.label\n      ? `\u003crect class=\"graph-edge-label-bg\" x=\"${geometry.labelX - 16}\" y=\"${geometry.labelY - 9}\" width=\"32\" height=\"18\" rx=\"5\"\u003e\u003c/rect\u003e\n         \u003ctext class=\"graph-edge-label\" x=\"${geometry.labelX}\" y=\"${geometry.labelY + 3.5}\" text-anchor=\"middle\"\u003e${esc(edge.label)}\u003c/text\u003e`\n      : '';\n    return `\u003cpath class=\"graph-edge\" d=\"${geometry.d}\"\u003e\u003c/path\u003e${label}`;\n  }).join('');\n  const headings = Object.values(layout.columns).map(column =\u003e\n    `\u003cdiv class=\"graph-column-title\" style=\"left:${column.x}px\"\u003e${esc(column.title)}\u003c/div\u003e`).join('');\n  const nodes = layout.nodes.map(graphNodeHTML).join('');\n  el('detail').innerHTML = `\n    \u003cdiv class=\"graph-caption\"\u003e从左到右：代码逻辑描述 → 代码片段。点击代码逻辑打开详细说明，点击代码片段查看完整代码。连线只表示已建立关联；快照匹配和语义评审状态分别标注。\u003c/div\u003e\n    \u003cdiv class=\"graph-scroll\"\u003e\n      \u003cdiv class=\"graph-canvas\" style=\"width:${layout.width}px;height:${layout.height}px\"\u003e\n        \u003csvg class=\"graph-lines\" width=\"${layout.width}\" height=\"${layout.height}\" viewBox=\"0 0 ${layout.width} ${layout.height}\" aria-hidden=\"true\"\u003e${lines}\u003c/svg\u003e\n        ${headings}\n        ${nodes}\n      \u003c/div\u003e\n    \u003c/div\u003e\n    \u003cdiv class=\"graph-legend\"\u003e连线文字表示代码逻辑与代码片段的关系：实现、支持、测试或参考。\u003c/div\u003e"
+            }
+          ]
+        },
+        {
+          "text": "被选中的逻辑或片段节点以强调色高亮边框（.graph-node.selected）。",
+          "evidence": [
+            {
+              "snippetId": "snip-64f6a7e3c0be",
+              "startLine": 361,
+              "endLine": 361,
+              "quote": "    .graph-node:hover, .graph-node.selected { border-color: var(--accent); }"
+            }
+          ]
+        }
+      ],
+      "verdict": "partial",
+      "summary": "两列布局、按关联位置排序摆放、片段漂移状态标签与颜色映射、所选逻辑/片段详情以及视图切换同步 #graph 均有代码证据；但描述遗漏关联 SVG 连线与关系标签/图例，以及选中节点高亮，判为 partial。",
+      "createdAt": "2026-12-31T06:16:15.6024128Z"
     }
   ]
 }

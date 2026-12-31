@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Mydogsname/dieci-compiler/internal/annotations"
+	"github.com/Mydogsname/dieci-compiler/internal/comments"
 	"github.com/Mydogsname/dieci-compiler/internal/reviews"
 	"github.com/Mydogsname/dieci-compiler/internal/snippets"
 )
@@ -18,11 +19,14 @@ import (
 var indexHTML []byte
 
 type payload struct {
-	GeneratedAt string                   `json:"generatedAt"`
-	Annotations []annotations.Annotation `json:"annotations"`
-	Snippets    []snippets.Snippet       `json:"snippets"`
-	Reviews     []reviews.State          `json:"reviews"`
-	Checks      []snippets.Check         `json:"checks"`
+	GeneratedAt   string                   `json:"generatedAt"`
+	Annotations   []annotations.Annotation `json:"annotations"`
+	Snippets      []snippets.Snippet       `json:"snippets"`
+	Reviews       []reviews.State          `json:"reviews"`
+	Checks        []snippets.Check         `json:"checks"`
+	Comments      []comments.Annotation    `json:"comments"`
+	CommentStats  []CommentStat            `json:"commentStats"`
+	CodeCharTotal int                      `json:"codeCharTotal"`
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
@@ -76,12 +80,26 @@ func Handler(root string) http.Handler {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
+		commentDoc, err := comments.Load(root)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		checks := snippets.CheckSnippets(root, snippetDoc.Snippets)
+		commentStats, codeCharTotal, err := ComputeCommentStats(root, commentDoc.Comments, snippetDoc.Snippets, checks)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 		writeJSON(w, http.StatusOK, payload{
-			GeneratedAt: time.Now().UTC().Format(time.RFC3339Nano),
-			Annotations: doc.Annotations,
-			Snippets:    snippetDoc.Snippets,
-			Reviews:     reviewStates,
-			Checks:      snippets.CheckSnippets(root, snippetDoc.Snippets),
+			GeneratedAt:   time.Now().UTC().Format(time.RFC3339Nano),
+			Annotations:   doc.Annotations,
+			Snippets:      snippetDoc.Snippets,
+			Reviews:       reviewStates,
+			Checks:        checks,
+			Comments:      commentDoc.Comments,
+			CommentStats:  commentStats,
+			CodeCharTotal: codeCharTotal,
 		})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
